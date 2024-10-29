@@ -1,29 +1,43 @@
-# web_tab_vue
+# YTab
 
-This template should help get you started developing with Vue 3 in Vite.
+基于 Vue3 + Vite + Antdv 4.0 开发的标签页导航
 
-## Recommended IDE Setup
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
 
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+## 项目初始化
 
 ```sh
 npm install
 ```
 
-### Compile and Hot-Reload for Development
+### 开发环境
 
 ```sh
 npm run dev
 ```
 
-### Compile and Minify for Production
+### 生产环境打包
 
 ```sh
 npm run build
 ```
+
+
+
+## TODO
+
+### 新功能
+
+- [ ] 深色/浅色模式切换
+- [ ] 背景设置
+- [ ] 主题色设置
+- [ ] 图标列表样式切换（card/icon）
+- [ ] 项目依赖文档规范化
+- [ ] 代码架构调整
+- [ ] 天气数据展示加入
+
+### Bug
+
+- [ ] 已知 搜索框Modal -> 图标右键菜单 -> 编辑选项 ，点击后编辑弹窗未弹出的问题
+
+- [ ] 编辑部分数据后首页数据未刷新的问题
