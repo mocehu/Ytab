@@ -2,7 +2,7 @@
 import {onMounted, ref} from 'vue';
 import axios from "axios";
 import {message} from "ant-design-vue";
-
+import {QuestionCircleOutlined} from '@ant-design/icons-vue';
 
 // 定义 emits
 const emit = defineEmits(['close']);
@@ -98,7 +98,12 @@ onMounted(() => {
       <a-typography-text strong>{{ group.name }}</a-typography-text>
       <a-flex gap="small" horizontal>
         <a-button type="primary" @click="showEditModal(group)">编辑</a-button>
-        <a-button type="primary" danger @click="deleteGroup(group.id)">删除</a-button>
+        <a-popconfirm @confirm="deleteGroup(group.id)" okText="确定" cancelText="取消" title="关联的数据也会一起删除！">
+          <template #icon>
+            <question-circle-outlined style="color: red"/>
+          </template>
+          <a-button type="primary" danger>删除</a-button>
+        </a-popconfirm>
       </a-flex>
     </a-flex>
   </a-flex>
