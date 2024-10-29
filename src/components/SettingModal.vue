@@ -26,20 +26,15 @@
             theme="light"
         >
           <a-menu v-model:selectedKeys="selectedKeys" mode="inline" @select="onSelect">
-            <a-menu-item key="1">
-              <span class="nav-text">分组管理</span>
-            </a-menu-item>
-            <a-menu-item key="2">
-              <span class="nav-text">全局参数设置</span>
-            </a-menu-item>
-            <a-menu-item key="3">
-              <span class="nav-text">关于</span>
+            <a-menu-item v-for="settings_item in settings_items"
+                         :key="settings_item.key">
+              <span class="nav-text">{{ settings_item.label }}</span>
             </a-menu-item>
           </a-menu>
         </a-layout-sider>
         <a-layout style="width: fit-content">
           <div :style="{ padding: '24px', background: '#fff', minHeight: '420px', minWidth: '540px' }">
-            <component :is="settingComponent[currentComponent]"/>
+            <component :is="currentComponent"/>
           </div>
         </a-layout>
       </a-layout>
@@ -48,22 +43,39 @@
 </template>
 
 <script setup>
-import {ref} from 'vue';
+import {ref, shallowRef} from 'vue';
 import GroupManagement from './GroupManagement.vue'; // 假设有这个组件
 import PersonalSettings from './PersonalSettings.vue'; // 假设有这个组件
 import About from './About.vue';
+import MenuTest from "@/components/MenuTest.vue";
 import {SettingOutlined, SyncOutlined} from "@ant-design/icons-vue"; // 假设有这个组件
 
 const loading = ref(false);
 const open = ref(false);
 const selectedKeys = ref(['1']); // 默认选中第一个
-const settingComponent = {
-  GroupManagement,
-  PersonalSettings,
-  About
-}
-const currentComponent = ref('GroupManagement'); // 默认显示的组件
-
+let currentComponent = shallowRef(GroupManagement); // 默认显示的组件
+const settings_items = [
+  {
+    key: '1',
+    label: '分组管理',
+    component: GroupManagement,
+  },
+  {
+    key: '2',
+    label: '全局参数设置',
+    component: PersonalSettings,
+  },
+  {
+    key: '3',
+    label: '关于',
+    component: About,
+  },
+  {
+    key: '4',
+    label: '测试',
+    component: MenuTest,
+  },
+];
 const showModal = () => {
   open.value = true;
 };
@@ -76,10 +88,6 @@ const handleOk = () => {
   }, 2000);
 };
 
-const handleCancel = () => {
-  open.value = false;
-};
-
 const onCollapse = (collapsed, type) => {
   console.log(collapsed, type);
 };
@@ -89,16 +97,11 @@ const onBreakpoint = (broken) => {
 };
 
 const onSelect = ({key}) => {
-  switch (key) {
-    case '1':
-      currentComponent.value = 'GroupManagement';
+  for (const item of settings_items) {
+    if (item.key === key) {
+      currentComponent.value = item.component;
       break;
-    case '2':
-      currentComponent.value = 'PersonalSettings';
-      break;
-    case '3':
-      currentComponent.value = 'About';
-      break;
+    }
   }
 };
 </script>
