@@ -9,6 +9,7 @@
           @click="showSearchModal"
       />
     </a-affix>
+    <a-card v-if="groups.length === 0">什么也没有呢，快去右下角的设置中新建分组吧~</a-card>
     <a-card v-for="group in groups"
             :key="group.id"
             class="icon_group_card"
