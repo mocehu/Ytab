@@ -89,11 +89,11 @@ const handleOk = () => {
 };
 
 const onCollapse = (collapsed, type) => {
-  console.log(collapsed, type);
+  // console.log(collapsed, type);
 };
 
 const onBreakpoint = (broken) => {
-  console.log(broken);
+  // console.log(broken);
 };
 
 const onSelect = ({key}) => {

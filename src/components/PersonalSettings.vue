@@ -75,7 +75,7 @@ const handleEdit = async () => {
     await home.addSetting(currentSetting.value);
   }
   closeEditModal();
-  await fetchSettings();
+  fetchSettings();
 };
 
 // 编辑设置

@@ -1,7 +1,7 @@
 <template>
   <a-flex gap="large" vertical>
     <HomeHeader/>
-    <a-affix offset-top="1">
+    <a-affix :offset-top="10">
       <a-input
           placeholder="点我搜索"
           size="large"
@@ -33,7 +33,7 @@
       </a-flex>
     </a-card>
   </a-flex>
-  <a-modal v-model:open="isModalVisible" title="添加/编辑网址" @ok="handleOk" @cancel="handleCancel">
+  <a-modal v-model:open="isModalVisible" :zIndex="1001" title="添加/编辑网址" @ok="handleOk" @cancel="handleCancel">
 
     <a-form :model="urlForm" ref="urlFormRef">
       <a-form-item
@@ -73,7 +73,7 @@
     </a-form>
 
   </a-modal>
-  <SearchUrl :open="searchIsModalVisible" @close="searchIsModalVisible = false" @openEdit="editUrl"/>
+  <SearchUrl ref="searchRefs" :open="searchIsModalVisible" @close="closeSearchModel" @refreshList="fetchGroups" @openEdit="editUrl"/>
   <SettingModal/>
   <a-layout-footer style="text-align: center ;color: black">
     {{ footer_text }}
@@ -81,14 +81,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, nextTick } from 'vue';
 import * as home from '@/api/home/index'
 import AppIcon from '@/components/AppIcon.vue';
 import HomeHeader from "@/components/HomeHeader.vue";
 import SearchUrl from "@/components/SearchUrl.vue";
 import {message} from "ant-design-vue";
 import SettingModal from "@/components/SettingModal.vue";
-
+const emit = defineEmits(['refreshSearch']);
 const searchIsModalVisible = ref(false);
 const isModalVisible = ref(false);
 const footer_text = ref('Created by Ant UED')
@@ -102,7 +102,8 @@ const urlForm = reactive({
   group_id: null,
   desc: ''
 });
-
+const searchValue = ref('')
+const searchRefs = ref(null);
 
 onMounted(async () => {
   footer_text.value = await fetchSettingByKey('footer');
@@ -112,8 +113,9 @@ const showSearchModal = async () => {
   searchIsModalVisible.value = true;
 }
 // Perform search
-const editUrl = (url) => {
+const editUrl = (url, search='') => {
   Object.assign(urlForm, url);
+  searchValue.value = search
   isModalVisible.value = true;
 };
 
@@ -126,6 +128,9 @@ const handleOk = async () => {
   }
   isModalVisible.value = false;
   fetchGroups();
+  // 等待 DOM 更新
+  await nextTick(); 
+  searchRefs.value.performSearch(searchValue.value)
 };
 
 // Handle cancel
@@ -203,6 +208,13 @@ const fetchIcon = async () => {
     message.info('获取图标失败: ' + error.message);
   }
 };
+
+// 搜索框弹窗关闭
+const closeSearchModel = async () => {
+  searchIsModalVisible.value = false
+  await nextTick(); 
+  searchRefs.value.resetSearchValue()
+}
 </script>
 
 <style scoped>
