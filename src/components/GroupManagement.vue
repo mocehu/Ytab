@@ -42,7 +42,7 @@ const handleAdd = async () => {
   try {
     await home.addGroup({name: newGroupName.value});
     isAdding.value = false;
-    await fetchGroups();  // 刷新分组列表
+    fetchGroups();  // 刷新分组列表
   } catch (error) {
     message.error('新增分组失败', error);
   }
@@ -57,7 +57,7 @@ const handleEdit = async () => {
     }
     await home.editGroup(obj);
     isEditing.value = false;
-    await fetchGroups();  // 刷新分组列表
+    fetchGroups();  // 刷新分组列表
   } catch (error) {
     message.error('编辑分组失败', error);
   }
@@ -82,7 +82,7 @@ const closeAddModal = () => {
 const deleteGroup = async (id) => {
   try {
     await home.delGroup(id);
-    await fetchGroups();  // 刷新分组列表
+    fetchGroups();  // 刷新分组列表
   } catch (error) {
     message.error('删除分组失败', error);
   }
