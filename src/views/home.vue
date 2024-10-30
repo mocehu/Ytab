@@ -24,7 +24,7 @@
               :name="url.name"
               :desc="url.desc"
               @edit="editUrl(url)"
-              @delete="deleteUrl(url.id)"
+              @delete="deleteUrl(url)"
           />
           <a-avatar shape="square" :size="64" @click="addUrl(group.id)" style="background-color: #91befd">
             添加
@@ -73,7 +73,7 @@
     </a-form>
 
   </a-modal>
-  <SearchUrl :open="searchIsModalVisible" @close="searchIsModalVisible = false"/>
+  <SearchUrl :open="searchIsModalVisible" @close="searchIsModalVisible = false" @openEdit="editUrl"/>
   <SettingModal/>
   <a-layout-footer style="text-align: center ;color: black">
     {{ footer_text }}
@@ -81,9 +81,9 @@
 </template>
 
 <script setup>
-import {ref, reactive, onMounted} from 'vue';
+import { ref, reactive, onMounted } from 'vue';
+import * as home from '@/api/home/index'
 import AppIcon from '@/components/AppIcon.vue';
-import axios from 'axios';
 import HomeHeader from "@/components/HomeHeader.vue";
 import SearchUrl from "@/components/SearchUrl.vue";
 import {message} from "ant-design-vue";
@@ -120,9 +120,9 @@ const editUrl = (url) => {
 // Handle OK
 const handleOk = async () => {
   if (urlForm.id) {
-    await axios.put(`/urls/${urlForm.id}`, urlForm);
+    await home.putListByGroupId(urlForm);
   } else {
-    await axios.post('/urls', urlForm);
+    await home.addListByGroupId(urlForm);
   }
   isModalVisible.value = false;
   fetchGroups();
@@ -136,8 +136,8 @@ const handleCancel = () => {
 
 const fetchGroups = async () => {
   try {
-    const response = await axios.get('/groups');
-    groups.value = response.data.data;
+    const response = await home.getGroup();
+    groups.value = response.data;
     groups.value.forEach(group => {
       fetchUrlsByGroup(group.id);
     });
@@ -150,8 +150,8 @@ const fetchGroups = async () => {
 // Fetch URLs by group ID
 const fetchUrlsByGroup = async (group_id) => {
   try {
-    const response = await axios.get(`/urls/group/${group_id}`);
-    urlsByGroup[group_id] = response.data.data;
+    const response = await home.getGroupByID(group_id);
+    urlsByGroup[group_id] = response.data;
   } catch (error) {
     message.error(`获取分组 ${group_id} 的网址失败`, error);
   }
@@ -168,13 +168,13 @@ const addUrl = (group_id) => {
 };
 
 const deleteUrl = async (id) => {
-  await axios.delete(`/urls/${id}`);
+  await home.delListByGroupId(id);
   fetchGroups();
 };
 const fetchSettingByKey = async (key) => {
   try {
-    const response = await axios.get(`/settings/${key}`);
-    return response.data.data.value;
+    const response = await home.getSettingByKey(key);
+    return response.data.value;
   } catch (error) {
     message.error(`获取 ${key} 失败`, error);
     return ''
@@ -191,12 +191,12 @@ const fetchIcon = async () => {
   }
 
   try {
-    const response = await axios.post('/get_url_icon', {url});
-    if (response.data.code === 200 && response.data.data !== "") {
-      urlForm.icon = response.data.data;
+    const response = await home.getFavicon({url});
+    if (response.code === 200 && response.data !== "") {
+      urlForm.icon = response.data;
     } else {
       // 使用适合的消息提示方式
-      message.info('获取图标失败: ' + response.data.msg);
+      message.info('获取图标失败: ' + response.msg);
     }
   } catch (error) {
     // 使用适合的消息提示方式

@@ -1,6 +1,6 @@
 <script setup>
 import {onMounted, ref} from 'vue';
-import axios from "axios";
+import * as home from '@/api/home/index'
 import {message} from "ant-design-vue";
 import {QuestionCircleOutlined} from '@ant-design/icons-vue';
 
@@ -17,8 +17,8 @@ const isAdding = ref(false);
 // 获取分组数据的异步函数
 const fetchGroups = async () => {
   try {
-    const response = await axios.get('/groups');
-    groups.value = response.data.data;
+    const response = await home.getGroup();
+    groups.value = response.data;
   } catch (error) {
     console.error('获取分组失败', error);
   }
@@ -40,7 +40,7 @@ const showEditModal = (group) => {
 // 处理新增分组
 const handleAdd = async () => {
   try {
-    await axios.post('/groups', {name: newGroupName.value});
+    await home.addGroup({name: newGroupName.value});
     isAdding.value = false;
     await fetchGroups();  // 刷新分组列表
   } catch (error) {
@@ -51,7 +51,11 @@ const handleAdd = async () => {
 // 处理编辑分组
 const handleEdit = async () => {
   try {
-    await axios.put(`/groups/${currentGroupId.value}`, {name: currentGroupName.value});
+    const obj = {
+      id: currentGroupId.value,
+      name: currentGroupName.value
+    }
+    await home.editGroup(obj);
     isEditing.value = false;
     await fetchGroups();  // 刷新分组列表
   } catch (error) {
@@ -77,7 +81,7 @@ const closeAddModal = () => {
 // 删除分组的函数
 const deleteGroup = async (id) => {
   try {
-    await axios.delete(`/groups/${id}`);
+    await home.delGroup(id);
     await fetchGroups();  // 刷新分组列表
   } catch (error) {
     message.error('删除分组失败', error);

@@ -6,7 +6,7 @@ const emit = defineEmits(['close']);
 
 import AppIcon from "@/components/AppIcon.vue";
 import {reactive, ref, watch} from "vue";
-import axios from "axios";
+import * as home from '@/api/home/index'
 import {message} from "ant-design-vue";
 
 const groups = ref([]);
@@ -25,17 +25,17 @@ const urlForm = reactive({
 
 const editUrl = (url) => {
   Object.assign(urlForm, url);
-  isModalVisible.value = true;
+  emit('openEdit', url); 
 };
-const deleteUrl = async (id) => {
-  await axios.delete(`/urls/${id}`);
+const deleteUrl = async (data) => {
+  await home.delListByGroupId(data);
   await fetchGroups();
 };
 
 const fetchGroups = async () => {
   try {
-    const response = await axios.get('/groups');
-    groups.value = response.data.data;
+    const response = await home.getGroup();
+    groups.value = response.data;
     groups.value.forEach(group => {
       fetchUrlsByGroup(group.id);
     });
@@ -45,8 +45,8 @@ const fetchGroups = async () => {
 };
 const fetchUrlsByGroup = async (group_id) => {
   try {
-    const response = await axios.get(`/urls/group/${group_id}`);
-    urlsByGroup[group_id] = response.data.data;
+    const response = await home.getGroupByID(group_id);
+    urlsByGroup[group_id] = response.data;
   } catch (error) {
     message.error(`获取分组 ${group_id} 的网址失败`, error);
   }
@@ -59,9 +59,9 @@ const performSearch = async (value) => {
   }
 
   try {
-    const response = await axios.get(`/urls/search?query=${value}`);
-    if (response.data.code === 200) {
-      searchResults.value = response.data.data;
+    const response = await home.searchGroup(value);
+    if (response.code === 200) {
+      searchResults.value = response.data;
     } else {
       searchResults.value = [];
     }
@@ -103,7 +103,7 @@ watch(searchValue, async (newValue) => {
               :name="url.name"
               :desc="url.desc"
               @edit="editUrl(url)"
-              @delete="deleteUrl(url.id)"
+              @delete="deleteUrl(url)"
           />
         </a-flex>
         <p v-if="searchResults.length === 0">没有找到匹配的内容。</p>

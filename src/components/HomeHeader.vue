@@ -7,7 +7,7 @@
 <script setup>
 
 import Clock from "@/components/Clock.vue";
-import axios from "axios";
+import * as home from '@/api/home/index'
 import {message} from "ant-design-vue";
 import {onMounted, ref} from "vue";
 
@@ -15,8 +15,8 @@ let web_title = ref("WebTab");
 
 const fetchSettingByKey = async (key) => {
   try {
-    const response = await axios.get(`/settings/${key}`);
-    return response.data.data.value;
+    const response = await home.getSettingByKey(key);
+    return response.data.value;
   } catch (error) {
     message.error(`获取 ${key} 失败`, error);
     return ''

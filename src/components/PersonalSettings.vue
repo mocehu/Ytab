@@ -39,7 +39,7 @@
 <script setup>
 import {onMounted, ref} from 'vue';
 import {Empty, List, Input, Modal, Button, message} from 'ant-design-vue';
-import axios from "axios";
+import * as home from '@/api/home/index'
 
 const open = ref(false);
 const settings = ref([]);
@@ -54,8 +54,8 @@ onMounted(() => {
 // 模拟从 API 获取设置项
 const fetchSettings = async () => {
   try {
-    const response = await axios.get('/settings');
-    settings.value = response.data.data;
+    const response = await home.getSetting();
+    settings.value = response.data;
   } catch (error) {
     message.error('获取设置项失败', error);
   }
@@ -70,9 +70,9 @@ const addSetting = () => {
 
 const handleEdit = async () => {
   if (currentSetting.value.id) {
-    await axios.put(`/settings/${currentSetting.value.key}`, currentSetting.value);
+    await home.putSetting(currentSetting.value);
   } else {
-    await axios.post('/settings', currentSetting.value);
+    await home.addSetting(currentSetting.value);
   }
   closeEditModal();
   await fetchSettings();
