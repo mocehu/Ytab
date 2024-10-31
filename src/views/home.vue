@@ -8,7 +8,6 @@
         :allow-clear="true"
         @click="showSearchModal"
       />
-      <a-button type="primary" @click="changeTheme">切换主题</a-button>
     </a-affix>
     <a-card v-for="group in groups" :key="group.id" class="icon_group_card">
       <a-flex gap="large" vertical>
