@@ -1,52 +1,63 @@
 <template>
   <div>
     <a-float-button-group shape="circle" :style="{ right: '24px' }">
-      
       <a-popover trigger="hover">
-      <template #content>
-        <p>{{ themes ? '黑夜' : '白天' }}</p>
-      </template>
-      <a-float-button @click="changeTheme">
-        <template #icon>
-          <BulbOutlined v-if="themes" />
-          <BulbFilled v-else />
+        <template #content>
+          <p>{{ themes ? "黑夜" : "白天" }}</p>
         </template>
-      </a-float-button>
-    </a-popover>
+        <a-float-button @click="changeTheme">
+          <template #icon>
+            <BulbOutlined v-if="themes" />
+            <BulbFilled v-else />
+          </template>
+        </a-float-button>
+      </a-popover>
       <a-float-button @click="showModal">
         <template #icon>
-          <SettingOutlined/>
+          <SettingOutlined />
         </template>
       </a-float-button>
       <a-float-button @click="reload">
         <template #icon>
-          <SyncOutlined/>
+          <SyncOutlined />
         </template>
       </a-float-button>
-      <a-back-top :visibility-height="0"/>
+      <a-back-top :visibility-height="0" />
     </a-float-button-group>
     <a-modal v-model:open="open" @ok="handleOk" width="fit-content">
-      <template #footer>
-      </template>
+      <template #footer> </template>
       <a-typography-title :level="3">设置</a-typography-title>
       <a-layout>
         <a-layout-sider
-            breakpoint="lg"
-            collapsed-width="0"
-            @collapse="onCollapse"
-            @breakpoint="onBreakpoint"
-            theme="light"
+          breakpoint="lg"
+          collapsed-width="0"
+          @collapse="onCollapse"
+          @breakpoint="onBreakpoint"
+          theme="light"
         >
-          <a-menu v-model:selectedKeys="selectedKeys" mode="inline" @select="onSelect">
-            <a-menu-item v-for="settings_item in settings_items"
-                         :key="settings_item.key">
+          <a-menu
+            v-model:selectedKeys="selectedKeys"
+            mode="inline"
+            @select="onSelect"
+          >
+            <a-menu-item
+              v-for="settings_item in settings_items"
+              :key="settings_item.key"
+            >
               <span class="nav-text">{{ settings_item.label }}</span>
             </a-menu-item>
           </a-menu>
         </a-layout-sider>
         <a-layout style="width: fit-content">
-          <div :style="{ padding: '24px', background: '#fff', minHeight: '420px', minWidth: '540px' }">
-            <component :is="currentComponent"/>
+          <div
+            :style="{
+              padding: '24px',
+              background: 'transparent',
+              minHeight: '420px',
+              minWidth: '540px',
+            }"
+          >
+            <component :is="currentComponent" />
           </div>
         </a-layout>
       </a-layout>
@@ -55,43 +66,49 @@
 </template>
 
 <script setup>
-import {ref, shallowRef} from 'vue';
-import GroupManagement from './GroupManagement.vue'; // 假设有这个组件
-import PersonalSettings from './PersonalSettings.vue'; // 假设有这个组件
-import About from './About.vue';
+import { ref, shallowRef } from "vue";
+import useThemeStore from "@/stores/modules/theme";
+import GroupManagement from "./GroupManagement.vue"; // 假设有这个组件
+import PersonalSettings from "./PersonalSettings.vue"; // 假设有这个组件
+import About from "./About.vue";
 import MenuTest from "@/components/MenuTest.vue";
-import {BulbOutlined,SettingOutlined, SyncOutlined, BulbFilled} from "@ant-design/icons-vue"; // 假设有这个组件
-const emit = defineEmits(['changeTheme']);
+import {
+  BulbOutlined,
+  SettingOutlined,
+  SyncOutlined,
+  BulbFilled,
+} from "@ant-design/icons-vue"; // 假设有这个组件
+const themeStore = useThemeStore();
 const themes = ref(true);
 const loading = ref(false);
 const open = ref(false);
-const selectedKeys = ref(['1']); // 默认选中第一个
+const selectedKeys = ref(["1"]); // 默认选中第一个
 let currentComponent = shallowRef(GroupManagement); // 默认显示的组件
 const settings_items = [
   {
-    key: '1',
-    label: '分组管理',
+    key: "1",
+    label: "分组管理",
     component: GroupManagement,
   },
   {
-    key: '2',
-    label: '全局参数设置',
+    key: "2",
+    label: "全局参数设置",
     component: PersonalSettings,
   },
   {
-    key: '3',
-    label: '关于',
+    key: "3",
+    label: "关于",
     component: About,
   },
   {
-    key: '4',
-    label: '测试',
+    key: "4",
+    label: "测试",
     component: MenuTest,
   },
 ];
 const changeTheme = () => {
   themes.value = !themes.value;
-  emit('changeTheme', themes.value);
+  themeStore.changeTheme(themes.value);
 };
 const showModal = () => {
   open.value = true;
@@ -115,7 +132,7 @@ const onBreakpoint = (broken) => {
   // console.log(broken);
 };
 
-const onSelect = ({key}) => {
+const onSelect = ({ key }) => {
   for (const item of settings_items) {
     if (item.key === key) {
       currentComponent.value = item.component;
@@ -125,5 +142,4 @@ const onSelect = ({key}) => {
 };
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

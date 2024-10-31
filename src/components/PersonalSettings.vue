@@ -16,7 +16,13 @@
               :title="item.description"
               :description="item.key"
             />
-            <div>{{ item.value }}</div>
+            <a-popover trigger="hover">
+              <template #content>
+                <div>{{ item.value }}</div>
+              </template>
+              <div>{{ item.value.slice(0, 7) }}<span v-if="item.value.length > 7">...</span></div>
+            </a-popover>
+            
             <template #actions>
               <a-button type="primary" @click="editSetting(item)"
                 >编辑</a-button
@@ -46,8 +52,8 @@
           <el-color-picker
             v-if="colorPicker"
             v-model:value="color"
-            @change="handleColorChange"
             class="color-picker"
+            @change="handleColorChange"
           />
         </div>
         <span>描述</span>
@@ -62,17 +68,16 @@
 
 <script setup>
 import { onMounted, ref } from "vue";
-import useThemeStore from '@/stores/modules/theme';
+import useThemeStore from "@/stores/modules/theme";
 import { Empty, List, Input, Modal, Button, message } from "ant-design-vue";
 import * as home from "@/api/home/index";
 import elColorPicker from "el-color-picker";
 const themeStore = useThemeStore();
-const open = ref(false);
 const settings = ref([]);
 const isEditing = ref(false);
 const currentSetting = ref({ description: "", id: null, key: "", value: "" });
 const colorPicker = ref("");
-const color = ref("");
+const color = ref(themeStore.theme.token.colorPrimary);
 onMounted(() => {
   fetchSettings();
 });
@@ -82,9 +87,6 @@ const fetchSettings = async () => {
   try {
     const response = await home.getSetting();
     settings.value = response.data;
-    color.value = response.data.find(
-      (item) => item.key === "themeColor_model"
-    )?.value;
   } catch (error) {
     message.error("获取设置项失败", error);
   }
@@ -93,6 +95,8 @@ const fetchSettings = async () => {
 // 新增设置
 const addSetting = () => {
   currentSetting.value = { description: "", id: null, key: "", value: "" };
+  colorPicker.value =
+    currentSetting.value.key === "themeColor_model" ? true : false;
   isEditing.value = true;
 };
 
@@ -102,56 +106,40 @@ const handleEdit = async () => {
   } else {
     await home.addSetting(currentSetting.value);
   }
-  themeStore.theme.token.colorPrimary = currentSetting.value.value;
+  if (currentSetting.value.key === "themeColor_model") {
+    themeStore.theme.token.colorPrimary = currentSetting.value.value;
+  }
+  if (currentSetting.value.key === "backgroundImage_model") {
+    themeStore.changeBackgroundImage(currentSetting.value.value);
+  }
   closeEditModal();
   fetchSettings();
 };
 
-// 编辑设置
-const handleEditx = () => {
-  if (currentSetting.value.id) {
-    // 更新已有的设置
-    const index = settings.value.findIndex(
-      (item) => item.id === currentSetting.value.id
-    );
-    if (index !== -1) {
-      settings.value[index].value = currentSetting.value.value;
-      settings.value[index].description = currentSetting.value.description;
-    }
-  } else {
-    // 添加新设置
-    settings.value.push({ ...currentSetting.value });
-  }
-  closeEditModal();
-};
-
 // 删除设置
-const deleteSetting = (id) => {
-  settings.value = settings.value.filter((item) => item.id !== id);
+const deleteSetting = async (id) => {
+  const res = await home.delSetting(id);
+  if (res.code === 204) {
+    message.success("删除成功");
+    fetchSettings();
+  }
 };
 
 // 编辑设置项
 const editSetting = (item) => {
-  if (item.key === "themeColor_model") {
-    colorPicker.value = true;
-  } else {
-    colorPicker.value = false;
-  }
+  colorPicker.value = item.key === "themeColor_model" ? true : false;
+  color.value = item.value;
   currentSetting.value = { ...item };
   isEditing.value = true;
 };
 
 // 关闭编辑模态框
 const closeEditModal = () => {
+  color.value = "";
   currentSetting.value = { description: "", id: null, key: "", value: "" };
   isEditing.value = false;
 };
 
-// 取消操作
-const handleCancel = () => {
-  currentSetting.value = { description: "", id: null, key: "", value: "" };
-  open.value = false;
-};
 
 // 颜色选择器改变
 const handleColorChange = (color) => {
