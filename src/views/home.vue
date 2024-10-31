@@ -1,33 +1,34 @@
 <template>
   <a-flex gap="large" vertical>
-    <HomeHeader />
+    <HomeHeader/>
     <a-affix :offset-top="10">
       <a-input
-        placeholder="点我搜索"
-        size="large"
-        :allow-clear="true"
-        @click="showSearchModal"
+          placeholder="点我搜索"
+          size="large"
+          :allow-clear="true"
+          @click="showSearchModal"
       />
     </a-affix>
-    <a-card v-for="group in groups" :key="group.id" class="icon_group_card" :class="{'frosted-glass': themeStore.isFrostedGlass}">
+    <a-card v-for="group in groups" :key="group.id" class="icon_group_card"
+            :class="getFrostedGlassClass()">
       <a-flex gap="large" vertical>
         <a-typography-title :level="3">{{ group.name }}</a-typography-title>
         <a-flex wrap="wrap" gap="large">
           <AppIcon
-            v-for="url in filteredUrlsByGroup(group.id)"
-            :key="url.id"
-            :url="url.url"
-            :icon="url.icon"
-            :name="url.name"
-            :description="url.description"
-            @edit="editUrl(url)"
-            @delete="deleteUrl(url)"
+              v-for="url in filteredUrlsByGroup(group.id)"
+              :key="url.id"
+              :url="url.url"
+              :icon="url.icon"
+              :name="url.name"
+              :description="url.description"
+              @edit="editUrl(url)"
+              @delete="deleteUrl(url)"
           />
           <a-avatar
-            shape="square"
-            :size="64"
-            @click="addUrl(group.id)"
-            style="background-color: #91befd"
+              shape="square"
+              :size="64"
+              @click="addUrl(group.id)"
+              style="background-color: #91befd"
           >
             添加
           </a-avatar>
@@ -36,44 +37,44 @@
     </a-card>
   </a-flex>
   <a-modal
-    v-model:open="isModalVisible"
-    :zIndex="1001"
-    title="添加/编辑网址"
-    @ok="handleOk"
-    @cancel="handleCancel"
+      v-model:open="isModalVisible"
+      :zIndex="1001"
+      title="添加/编辑网址"
+      @ok="handleOk"
+      @cancel="handleCancel"
   >
     <a-form :model="urlForm" ref="urlFormRef">
       <a-form-item
-        label="网址"
-        :rules="[{ required: true, message: '网址是必填项' }]"
+          label="网址"
+          :rules="[{ required: true, message: '网址是必填项' }]"
       >
-        <a-input v-model:value="urlForm.url" />
+        <a-input v-model:value="urlForm.url"/>
       </a-form-item>
       <a-form-item
-        label="名称"
-        :rules="[{ required: true, message: '名称是必填项' }]"
+          label="名称"
+          :rules="[{ required: true, message: '名称是必填项' }]"
       >
-        <a-input v-model:value="urlForm.name" />
+        <a-input v-model:value="urlForm.name"/>
       </a-form-item>
       <a-form-item label="描述">
-        <a-input v-model:value="urlForm.description" />
+        <a-input v-model:value="urlForm.description"/>
       </a-form-item>
       <a-form-item label="图标">
         <a-flex gap="small" horizontal>
-          <a-input v-model:value="urlForm.icon" />
+          <a-input v-model:value="urlForm.icon"/>
           <a-button type="primary" @click="fetchIcon">自动获取</a-button>
         </a-flex>
       </a-form-item>
 
       <a-form-item
-        label="分类"
-        :rules="[{ required: true, message: '分类是必填项' }]"
+          label="分类"
+          :rules="[{ required: true, message: '分类是必填项' }]"
       >
         <a-select v-model:value="urlForm.group_id">
           <a-select-option
-            v-for="group in groups"
-            :key="group.id"
-            :value="group.id"
+              v-for="group in groups"
+              :key="group.id"
+              :value="group.id"
           >
             {{ group.name }}
           </a-select-option>
@@ -82,27 +83,28 @@
     </a-form>
   </a-modal>
   <SearchUrl
-    ref="searchRefs"
-    :open="searchIsModalVisible"
-    @close="closeSearchModel"
-    @refreshList="fetchGroups"
-    @openEdit="editUrl"
+      ref="searchRefs"
+      :open="searchIsModalVisible"
+      @close="closeSearchModel"
+      @refreshList="fetchGroups"
+      @openEdit="editUrl"
   />
-  <SettingModal />
+  <SettingModal/>
   <a-layout-footer style="text-align: center; color: black">
     {{ footer_text }}
   </a-layout-footer>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, nextTick } from "vue";
+import {ref, reactive, onMounted, nextTick} from "vue";
 import useThemeStore from '@/stores/modules/theme';
 import * as home from "@/api/home/index";
 import AppIcon from "@/components/AppIcon.vue";
 import HomeHeader from "@/components/HomeHeader.vue";
 import SearchUrl from "@/components/SearchUrl.vue";
-import { message } from "ant-design-vue";
+import {message} from "ant-design-vue";
 import SettingModal from "@/components/SettingModal.vue";
+
 const emit = defineEmits(["refreshSearch"]);
 const themeStore = useThemeStore();
 const searchIsModalVisible = ref(false);
@@ -134,6 +136,19 @@ const editUrl = (url, search = "") => {
   searchValue.value = search;
   isModalVisible.value = true;
 };
+
+const getFrostedGlassClass = () => {
+  console.log('getFrostedGlassClass')
+  if (themeStore.isFrostedGlass) {
+    if (themeStore.isDarkTheme) {
+      console.log('frosted-glass-dark')
+      return 'frosted-glass-dark'
+    } else {
+      console.log('frosted-glass-light')
+      return 'frosted-glass-light'
+    }
+  }
+}
 
 // Handle OK
 const handleOk = async () => {
@@ -222,7 +237,7 @@ const fetchIcon = async () => {
   }
 
   try {
-    const response = await home.getFavicon({ url });
+    const response = await home.getFavicon({url});
     if (response.code === 200 && response.data !== "") {
       urlForm.icon = response.data;
     } else {
@@ -246,8 +261,5 @@ const closeSearchModel = async () => {
 <style scoped>
 .icon_group_card {
   box-shadow: 0 10px 20px 4px rgba(0, 0, 0, 0.05);
-}
-.ant-card-body {
-  border-radius: 16px;
 }
 </style>
