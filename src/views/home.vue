@@ -138,13 +138,10 @@ const editUrl = (url, search = "") => {
 };
 
 const getFrostedGlassClass = () => {
-  console.log('getFrostedGlassClass')
   if (themeStore.isFrostedGlass) {
     if (themeStore.isDarkTheme) {
-      console.log('frosted-glass-dark')
       return 'frosted-glass-dark'
     } else {
-      console.log('frosted-glass-light')
       return 'frosted-glass-light'
     }
   }

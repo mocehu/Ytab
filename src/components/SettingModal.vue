@@ -31,8 +31,6 @@
         <a-layout-sider
           breakpoint="lg"
           collapsed-width="0"
-          @collapse="onCollapse"
-          @breakpoint="onBreakpoint"
           theme="light"
         >
           <a-menu
