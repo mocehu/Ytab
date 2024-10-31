@@ -88,7 +88,7 @@ export function editGroup(data) {
 // 获取图标
 export function getFavicon(data) {
   return request({
-    url: '/get_url_icon',
+    url: '/urls/get_icon',
     method: 'post',
     data
   })

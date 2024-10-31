@@ -1,6 +1,6 @@
 import axios from 'axios';
 import {message} from "ant-design-vue";
-const qz = import.meta.env.VITE_NODE_ENV === 'development' ? 'http://192.168.2.83:8070/web_tab' : '/web_tab';
+const qz = import.meta.env.VITE_NODE_ENV === 'development' ? 'http://124.222.75.44:7000/ytab' : '/ytab';
 const service = axios.create({
   baseURL: qz,
   timeout: 50000,

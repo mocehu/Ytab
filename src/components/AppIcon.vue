@@ -2,45 +2,60 @@
   <div class="app-icon" @contextmenu.prevent="showMenu">
     <a-popover trigger="hover">
       <template #content>
-        <p v-if="desc">{{ desc }}</p>
-        <p v-if="!desc">空空如也</p>
+        <p v-if="description">{{ description }}</p>
+        <p v-if="!description">空空如也</p>
       </template>
-      <a-avatar shape="square" :size="64" @click="openUrl" :src="icon" class="icon">
+      <a-avatar
+        shape="square"
+        :size="64"
+        @click="openUrl"
+        :src="icon"
+        class="icon"
+      >
         {{ name }}
       </a-avatar>
     </a-popover>
 
     <span class="label">{{ name }}</span>
 
-    <div v-if="menuVisible" class="context-menu" :style="{ top: `${menuY}px`, left: `${menuX}px` }">
+    <div
+      v-if="menuVisible"
+      class="context-menu"
+      :style="{ top: `${menuY}px`, left: `${menuX}px` }"
+    >
       <div class="menu_item" @click.stop="edit">
         <a-flex gap="small">
-          <EditOutlined/>
+          <EditOutlined />
           <div>编辑</div>
         </a-flex>
       </div>
       <div class="menu_item" @click.stop="showDeleteConfirm">
         <a-flex gap="small">
-          <DeleteOutlined/>
+          <DeleteOutlined />
           <div>删除</div>
         </a-flex>
       </div>
       <div class="menu_item" @click.stop="share_url">
         <a-flex gap="small">
-          <ShareAltOutlined/>
+          <ShareAltOutlined />
           <div>分享</div>
         </a-flex>
       </div>
     </div>
 
-    <a-modal v-model:open="shareVisible" @ok="share_urlOK" style="width: fit-content">
-      <template #footer>
-      </template>
+    <a-modal
+      v-model:open="shareVisible"
+      @ok="share_urlOK"
+      style="width: fit-content"
+    >
+      <template #footer> </template>
       <a-flex horizontal align="center" justify="center" gap="middle">
-        <a-qrcode :value="url"/>
+        <a-qrcode :value="url" />
         <a-space direction="vertical" align="start">
-          <a-input :value="url" placeholder="-" :maxlength="60" readonly/>
-          <a-button type="primary" @click="copyToClipboard">复制到剪贴板</a-button>
+          <a-input :value="url" placeholder="-" :maxlength="60" readonly />
+          <a-button type="primary" @click="copyToClipboard"
+            >复制到剪贴板</a-button
+          >
         </a-space>
       </a-flex>
     </a-modal>
@@ -48,20 +63,25 @@
 </template>
 
 <script setup>
-import {ref, watch, onMounted, onBeforeUnmount} from 'vue';
-import {message} from 'ant-design-vue';
-import {ExclamationCircleOutlined, EditOutlined, DeleteOutlined, ShareAltOutlined} from '@ant-design/icons-vue';
-import {createVNode} from 'vue';
-import {Modal} from 'ant-design-vue';
+import { ref, watch, onMounted, onBeforeUnmount } from "vue";
+import { message } from "ant-design-vue";
+import {
+  ExclamationCircleOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  ShareAltOutlined,
+} from "@ant-design/icons-vue";
+import { createVNode } from "vue";
+import { Modal } from "ant-design-vue";
 
 const props = defineProps({
   url: String,
   icon: String,
   name: String,
-  desc: String,
+  description: String,
 });
 
-const emit = defineEmits(['edit', 'delete']);
+const emit = defineEmits(["edit", "delete"]);
 
 const menuVisible = ref(false);
 const shareVisible = ref(false);
@@ -76,11 +96,11 @@ const openUrl = () => {
     formattedUrl = `http://${formattedUrl}`; // 默认添加 http://
   }
 
-  window.open(formattedUrl, '_blank');
+  window.open(formattedUrl, "_blank");
 };
 
 const edit = () => {
-  emit('edit');
+  emit("edit");
   hideMenu();
 };
 
@@ -94,30 +114,31 @@ const share_urlOK = () => {
 };
 
 const copyToClipboard = () => {
-  navigator.clipboard.writeText(props.url)
-      .then(() => {
-        message.success('已复制到剪贴板！');
-      })
-      .catch(err => {
-        message.error('复制失败！');
-        console.error('Error copying text: ', err);
-      });
+  navigator.clipboard
+    .writeText(props.url)
+    .then(() => {
+      message.success("已复制到剪贴板！");
+    })
+    .catch((err) => {
+      message.error("复制失败！");
+      console.error("Error copying text: ", err);
+    });
 };
 
 const showDeleteConfirm = () => {
   Modal.confirm({
-    title: '您确定要删除此链接吗？',
+    title: "您确定要删除此链接吗？",
     icon: createVNode(ExclamationCircleOutlined),
-    okText: '确定',
-    okType: 'danger',
-    cancelText: '取消',
+    okText: "确定",
+    okType: "danger",
+    cancelText: "取消",
     onOk: () => {
-      emit('delete');
+      emit("delete");
       hideMenu();
-      message.success('删除成功');
+      message.success("删除成功");
     },
     onCancel() {
-      message.info('取消');
+      message.info("取消");
     },
   });
 };
@@ -146,11 +167,11 @@ const hideMenu = () => {
 const handleClick = () => hideMenu();
 
 onMounted(() => {
-  window.addEventListener('click', handleClick);
+  window.addEventListener("click", handleClick);
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener('click', handleClick);
+  window.removeEventListener("click", handleClick);
 });
 </script>
 

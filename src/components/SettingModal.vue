@@ -1,12 +1,24 @@
 <template>
   <div>
     <a-float-button-group shape="circle" :style="{ right: '24px' }">
+      
+      <a-popover trigger="hover">
+      <template #content>
+        <p>{{ themes ? '黑夜' : '白天' }}</p>
+      </template>
+      <a-float-button @click="changeTheme">
+        <template #icon>
+          <BulbOutlined v-if="themes" />
+          <BulbFilled v-else />
+        </template>
+      </a-float-button>
+    </a-popover>
       <a-float-button @click="showModal">
         <template #icon>
           <SettingOutlined/>
         </template>
       </a-float-button>
-      <a-float-button>
+      <a-float-button @click="reload">
         <template #icon>
           <SyncOutlined/>
         </template>
@@ -48,8 +60,9 @@ import GroupManagement from './GroupManagement.vue'; // 假设有这个组件
 import PersonalSettings from './PersonalSettings.vue'; // 假设有这个组件
 import About from './About.vue';
 import MenuTest from "@/components/MenuTest.vue";
-import {SettingOutlined, SyncOutlined} from "@ant-design/icons-vue"; // 假设有这个组件
-
+import {BulbOutlined,SettingOutlined, SyncOutlined, BulbFilled} from "@ant-design/icons-vue"; // 假设有这个组件
+const emit = defineEmits(['changeTheme']);
+const themes = ref(true);
 const loading = ref(false);
 const open = ref(false);
 const selectedKeys = ref(['1']); // 默认选中第一个
@@ -76,10 +89,16 @@ const settings_items = [
     component: MenuTest,
   },
 ];
+const changeTheme = () => {
+  themes.value = !themes.value;
+  emit('changeTheme', themes.value);
+};
 const showModal = () => {
   open.value = true;
 };
-
+const reload = () => {
+  window.location.reload();
+};
 const handleOk = () => {
   loading.value = true;
   setTimeout(() => {
