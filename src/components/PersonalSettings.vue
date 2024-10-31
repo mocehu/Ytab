@@ -16,7 +16,13 @@
               :title="item.description"
               :description="item.key"
             />
-            <div>{{ item.value }}</div>
+            <a-popover trigger="hover">
+              <template #content>
+                <div>{{ item.value }}</div>
+              </template>
+              <div>{{ item.value.slice(0, 7) }}<span v-if="item.value.length > 7">...</span></div>
+            </a-popover>
+            
             <template #actions>
               <a-button type="primary" @click="editSetting(item)"
                 >编辑</a-button
@@ -62,7 +68,7 @@
 
 <script setup>
 import { onMounted, ref } from "vue";
-import useThemeStore from '@/stores/modules/theme';
+import useThemeStore from "@/stores/modules/theme";
 import { Empty, List, Input, Modal, Button, message } from "ant-design-vue";
 import * as home from "@/api/home/index";
 import elColorPicker from "el-color-picker";
@@ -93,6 +99,8 @@ const fetchSettings = async () => {
 // 新增设置
 const addSetting = () => {
   currentSetting.value = { description: "", id: null, key: "", value: "" };
+  colorPicker.value =
+    currentSetting.value.key === "themeColor_model" ? true : false;
   isEditing.value = true;
 };
 
@@ -102,7 +110,12 @@ const handleEdit = async () => {
   } else {
     await home.addSetting(currentSetting.value);
   }
-  themeStore.theme.token.colorPrimary = currentSetting.value.value;
+  if (currentSetting.value.key === "themeColor_model") {
+    themeStore.theme.token.colorPrimary = currentSetting.value.value;
+  }
+  if (currentSetting.value.key === "backgroundImage_model") {
+    themeStore.changeBackgroundImage(currentSetting.value.value);
+  }
   closeEditModal();
   fetchSettings();
 };
@@ -126,17 +139,17 @@ const handleEditx = () => {
 };
 
 // 删除设置
-const deleteSetting = (id) => {
-  settings.value = settings.value.filter((item) => item.id !== id);
+const deleteSetting = async (id) => {
+  const res = await home.delSetting(id);
+  if (res.code === 204) {
+    message.success("删除成功");
+    fetchSettings();
+  }
 };
 
 // 编辑设置项
 const editSetting = (item) => {
-  if (item.key === "themeColor_model") {
-    colorPicker.value = true;
-  } else {
-    colorPicker.value = false;
-  }
+  colorPicker.value = item.key === "themeColor_model" ? true : false;
   currentSetting.value = { ...item };
   isEditing.value = true;
 };

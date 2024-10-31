@@ -9,7 +9,7 @@
         @click="showSearchModal"
       />
     </a-affix>
-    <a-card v-for="group in groups" :key="group.id" class="icon_group_card">
+    <a-card v-for="group in groups" :key="group.id" class="icon_group_card" :class="{'frosted-glass': isFrostedGlass}">
       <a-flex gap="large" vertical>
         <a-typography-title :level="3">{{ group.name }}</a-typography-title>
         <a-flex wrap="wrap" gap="large">
@@ -88,7 +88,7 @@
     @refreshList="fetchGroups"
     @openEdit="editUrl"
   />
-  <SettingModal @changeTheme="changeTheme" />
+  <SettingModal />
   <a-layout-footer style="text-align: center; color: black">
     {{ footer_text }}
   </a-layout-footer>
@@ -96,18 +96,19 @@
 
 <script setup>
 import { ref, reactive, onMounted, nextTick } from "vue";
+import useThemeStore from '@/stores/modules/theme';
 import * as home from "@/api/home/index";
 import AppIcon from "@/components/AppIcon.vue";
 import HomeHeader from "@/components/HomeHeader.vue";
 import SearchUrl from "@/components/SearchUrl.vue";
 import { message } from "ant-design-vue";
 import SettingModal from "@/components/SettingModal.vue";
-const emit = defineEmits(["refreshSearch", "changeTheme"]);
-const themes = ref(true);
+const emit = defineEmits(["refreshSearch"]);
+const themeStore = useThemeStore();
 const searchIsModalVisible = ref(false);
 const isModalVisible = ref(false);
 const footer_text = ref("Created by Ant UED");
-const searchResults = ref([]);
+const isFrostedGlass = ref(false);
 const groups = ref([]);
 const urlsByGroup = reactive({});
 const urlForm = reactive({
@@ -124,12 +125,6 @@ onMounted(async () => {
   footer_text.value = await fetchSettingByKey("footer");
   await fetchGroups();
 });
-
-// 切换深浅色
-const changeTheme = (theme) => {
-  themes.value = theme;
-  emit("changeTheme", themes.value ? "default" : "dark");
-};
 
 const showSearchModal = async () => {
   searchIsModalVisible.value = true;
@@ -162,11 +157,17 @@ const handleCancel = () => {
 
 const fetchGroups = async () => {
   try {
+    await themeStore.getColorPrimary();
     const response = await home.getGroup();
     groups.value = response.data;
     groups.value.forEach((group) => {
       fetchUrlsByGroup(group.id);
     });
+    const res = await home.getSettingByKey("backgroundImage_model");
+    if (res.data.value) {
+      themeStore.changeBackgroundImage(res.data.value);
+      isFrostedGlass.value = true;
+    }
   } catch (error) {
     message.error("获取分组失败", error);
   }
@@ -246,5 +247,8 @@ const closeSearchModel = async () => {
 <style scoped>
 .icon_group_card {
   box-shadow: 0 10px 20px 4px rgba(0, 0, 0, 0.05);
+}
+.ant-card-body {
+  border-radius: 16px;
 }
 </style>

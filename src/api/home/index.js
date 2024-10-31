@@ -126,9 +126,9 @@ export function putSetting(data) {
   })
 }
 // 删除设置
-export function delSetting(data) {
+export function delSetting(id) {
   return request({
-    url: `/settings/${data.key}`,
+    url: `/settings/${id}`,
     method: 'delete'
   })
 }
