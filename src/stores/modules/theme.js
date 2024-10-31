@@ -12,6 +12,7 @@ const useThemeStore = defineStore("Theme", {
         },
         algorithm: theme.defaultAlgorithm,
       },
+      isFrostedGlass: false,
     };
   },
   actions: {
@@ -33,7 +34,13 @@ const useThemeStore = defineStore("Theme", {
     },
     changeBackgroundImage(image) {
       const body = document.body;
-      body.style.backgroundImage = `url(${image})`;
+      if (image) {
+        body.style.backgroundImage = `url(${image})`;
+        this.isFrostedGlass = true;
+      } else {
+        body.style.backgroundImage = "";
+        this.isFrostedGlass = false;
+      }
     },
   },
 });

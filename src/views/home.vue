@@ -9,7 +9,7 @@
         @click="showSearchModal"
       />
     </a-affix>
-    <a-card v-for="group in groups" :key="group.id" class="icon_group_card" :class="{'frosted-glass': isFrostedGlass}">
+    <a-card v-for="group in groups" :key="group.id" class="icon_group_card" :class="{'frosted-glass': themeStore.isFrostedGlass}">
       <a-flex gap="large" vertical>
         <a-typography-title :level="3">{{ group.name }}</a-typography-title>
         <a-flex wrap="wrap" gap="large">
@@ -108,7 +108,6 @@ const themeStore = useThemeStore();
 const searchIsModalVisible = ref(false);
 const isModalVisible = ref(false);
 const footer_text = ref("Created by Ant UED");
-const isFrostedGlass = ref(false);
 const groups = ref([]);
 const urlsByGroup = reactive({});
 const urlForm = reactive({
@@ -166,7 +165,7 @@ const fetchGroups = async () => {
     const res = await home.getSettingByKey("backgroundImage_model");
     if (res.data.value) {
       themeStore.changeBackgroundImage(res.data.value);
-      isFrostedGlass.value = true;
+      themeStore.isFrostedGlass = true;
     }
   } catch (error) {
     message.error("获取分组失败", error);

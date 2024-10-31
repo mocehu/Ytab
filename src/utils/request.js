@@ -1,8 +1,6 @@
 import axios from 'axios';
 import { message } from "ant-design-vue";
 const env = import.meta.env;
-console.log(env.VITE_API_URL);
-
 const qz = env.VITE_NODE_ENV === 'development' ? env.VITE_API_URL : '/ytab';
 const service = axios.create({
   baseURL: qz,
