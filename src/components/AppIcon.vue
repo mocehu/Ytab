@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
 
 .context-menu {
   padding: 4px;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px) contrast(1.2) brightness(1.2);
   color: rgba(0, 0, 0, 0.8);
   position: fixed;
   background: rgba(255, 255, 255, 0.6);

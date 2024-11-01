@@ -27,7 +27,7 @@
               shape="square"
               :size="64"
               @click="addUrl(group.id)"
-              style="background-color: #91befd"
+              style="background-color: rgba(0,0,0,0.2)"
           >
             添加
           </a-avatar>

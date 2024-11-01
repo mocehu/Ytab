@@ -51,7 +51,7 @@
         <a-input v-model:value="currentSetting.key" placeholder="键名"/>
         <span>值</span>
         <a-flex gap="small" align="center" justify="space-between">
-          <a-input v-model:value="currentSetting.value" placeholder="值"/>
+          <a-input v-model:value="currentSetting.value" placeholder="值" type="text"/>
           <DynamicInput
               :input-type="currentSetting.input_type"
               v-model="currentSetting.value"

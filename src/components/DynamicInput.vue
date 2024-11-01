@@ -9,6 +9,8 @@
     <a-switch
         v-if="inputType === 'switch'"
         v-model:checked="localValue"
+        checkedValue="true"
+        unCheckedValue="false"
         @change="updateValue"
     />
 <!--    <div v-if="inputType === 'image'">
