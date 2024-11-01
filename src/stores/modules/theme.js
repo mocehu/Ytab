@@ -35,10 +35,10 @@ const useThemeStore = defineStore("Theme", {
     changeBackgroundImage(image) {
       const body = document.body;
       if (image) {
-        body.style.backgroundImage = `url(${image})`;
+        body.style.background = `url(${image}) no-repeat center center / cover`;
         this.isFrostedGlass = true;
       } else {
-        body.style.backgroundImage = "";
+        body.style.background = "";
         this.isFrostedGlass = false;
       }
     },

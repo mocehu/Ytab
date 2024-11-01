@@ -21,7 +21,9 @@ const themeConfig = ref(themeStore.theme);
 }
 
 body {
-  background-repeat: no-repeat;
+  /* background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center; */
   margin: 0;
   height: auto !important;
 }

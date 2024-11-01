@@ -9,7 +9,7 @@
         @click="showSearchModal"
       />
     </a-affix>
-    <a-card v-for="group in groups" :key="group.id" class="icon_group_card" :class="{'frosted-glass': themeStore.isFrostedGlass}">
+    <a-card v-for="group in groups" :key="group.id" class="icon_group_card">
       <a-flex gap="large" vertical>
         <a-typography-title :level="3">{{ group.name }}</a-typography-title>
         <a-flex wrap="wrap" gap="large">
