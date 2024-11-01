@@ -3,7 +3,7 @@
     <a-float-button-group shape="circle" :style="{ right: '24px' }">
       <a-popover trigger="hover">
         <template #content>
-          <p>{{ themes ? "黑夜" : "白天" }}</p>
+          <p>{{ themes ? "深色" : "浅色" }}</p>
         </template>
         <a-float-button @click="changeTheme">
           <template #icon>
@@ -31,8 +31,6 @@
         <a-layout-sider
           breakpoint="lg"
           collapsed-width="0"
-          @collapse="onCollapse"
-          @breakpoint="onBreakpoint"
           theme="light"
         >
           <a-menu
@@ -122,14 +120,6 @@ const handleOk = () => {
     loading.value = false;
     open.value = false;
   }, 2000);
-};
-
-const onCollapse = (collapsed, type) => {
-  // console.log(collapsed, type);
-};
-
-const onBreakpoint = (broken) => {
-  // console.log(broken);
 };
 
 const onSelect = ({ key }) => {

@@ -1,7 +1,7 @@
 <template>
   <a-flex vertical gap="small">
 
-    <a-typography-title>WebTab</a-typography-title>
+    <a-typography-title>Ytab</a-typography-title>
 
     <div>
       <a-tag color="success">
@@ -33,7 +33,7 @@
 
     <a-divider orientation="left">介绍</a-divider>
 
-    <a-typography-title :level="5">屎山代码遥遥领先</a-typography-title>
+    <a-typography-title :level="5">屎山也是山</a-typography-title>
 
   </a-flex>
 

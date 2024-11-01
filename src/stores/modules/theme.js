@@ -13,6 +13,7 @@ const useThemeStore = defineStore("Theme", {
         algorithm: theme.defaultAlgorithm,
       },
       isFrostedGlass: false,
+      isDarkTheme: false,
     };
   },
   actions: {
@@ -24,10 +25,12 @@ const useThemeStore = defineStore("Theme", {
       const body = document.body;
       if (color) {
         this.theme.algorithm = theme.defaultAlgorithm;
+        this.isDarkTheme = false;
         body.classList.remove("dark");
         body.classList.add("light");
       } else {
         this.theme.algorithm = theme.darkAlgorithm;
+        this.isDarkTheme = true;
         body.classList.add("dark");
         body.classList.remove("light");
       }
