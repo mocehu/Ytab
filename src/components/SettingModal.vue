@@ -49,7 +49,8 @@
         <a-layout style="width: fit-content">
           <div
             :style="{
-              padding: '2.8rem',
+              padding: '0 0.8rem',
+              paddingTop: '2.5rem',
               width: '30vw',
               background: 'transparent',
               minHeight: '26.25rem',

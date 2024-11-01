@@ -14,13 +14,13 @@
           <a-list-item>
             <a-list-item-meta
                 :title="item.description.slice(0, 4)"
-                :description="item.key.slice(0, 6)"
+                :description="item.key.slice(0, 4)"
             />
             <a-popover trigger="hover">
               <template #content>
                 <div>{{ item.value }}</div>
               </template>
-              <div style="min-width: 4rem;">{{ item.value.slice(0, 7) }}<span v-if="item.value.length > 7">...</span></div>
+              <div style="min-width: 5rem;">{{ item.value.slice(0, 7) }}<span v-if="item.value.length > 7">...</span></div>
             </a-popover>
 
             <template #actions>
