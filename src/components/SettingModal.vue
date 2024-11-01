@@ -27,7 +27,7 @@
     <a-modal v-model:open="open" @ok="handleOk" width="fit-content">
       <template #footer> </template>
       <a-typography-title :level="3">设置</a-typography-title>
-      <a-layout>
+      <a-layout style="position: relative;">
         <a-layout-sider
           breakpoint="lg"
           collapsed-width="0"
@@ -49,7 +49,7 @@
         <a-layout style="width: fit-content">
           <div
             :style="{
-              padding: '2.8rem 1.5rem',
+              padding: '2.8rem',
               width: '30vw',
               background: 'transparent',
               minHeight: '26.25rem',
@@ -137,4 +137,9 @@ const onSelect = ({ key }) => {
 :deep(.ant-layout-sider-zero-width-trigger) {
   top: 0px;
 }
+/* :deep(.ant-layout-sider-light) {
+  position: absolute;
+  z-index: 1;
+  height: 100%;
+} */
 </style>

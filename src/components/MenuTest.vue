@@ -1,6 +1,5 @@
 <template>
-  <div>
-    <TransitionGroup name="list" tag="div" class="container">
+  <TransitionGroup name="list" tag="div" class="container">
       <div
           class="item"
           v-for="(item, i) in drag.list"
@@ -14,7 +13,6 @@
         {{ item.name }}
       </div>
     </TransitionGroup>
-  </div>
 </template>
 <script setup>
 import {reactive} from 'vue';
@@ -64,12 +62,12 @@ function dragend(e) {
 
 <style scoped>
 .item {
-  width: 150px;
-  height: 150px;
-  line-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
   background-color: skyblue;
-  text-align: center;
-  margin: 10px;
   color: #fff;
   font-size: 18px;
 }
@@ -77,9 +75,12 @@ function dragend(e) {
 .container {
   position: relative;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  width: 540px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #000;
 }
 
 .moveing {

@@ -1,6 +1,5 @@
 <template>
-  <div>
-    <a-flex vertical gap="small" justify="center">
+  <a-flex vertical gap="small" justify="center">
       <a-button type="primary" @click="addSetting" style="width: fit-content"
       >新增设置
       </a-button
@@ -14,14 +13,14 @@
         <template #renderItem="{ item }">
           <a-list-item>
             <a-list-item-meta
-                :title="item.description"
-                :description="item.key"
+                :title="item.description.slice(0, 4)"
+                :description="item.key.slice(0, 6)"
             />
             <a-popover trigger="hover">
               <template #content>
                 <div>{{ item.value }}</div>
               </template>
-              <div>{{ item.value.slice(0, 7) }}<span v-if="item.value.length > 7">...</span></div>
+              <div style="min-width: 4rem;">{{ item.value.slice(0, 7) }}<span v-if="item.value.length > 7">...</span></div>
             </a-popover>
 
             <template #actions>
@@ -69,7 +68,6 @@
         />
       </a-flex>
     </a-modal>
-  </div>
 </template>
 
 <script setup>
@@ -155,4 +153,13 @@ const handleColorChange = (color) => {
 </script>
 
 <style scoped>
+:deep(.ant-list-item-meta-description) {
+  min-width: 2.5rem;
+}
+:deep(.ant-list-item-meta-title) {
+  min-width: 4rem;
+}
+:deep(.ant-list-item-action) {
+  margin-inline-start: 2vw !important;
+}
 </style>

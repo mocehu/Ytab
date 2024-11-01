@@ -60,7 +60,7 @@
       </a-form-item>
       <a-form-item label="图标">
         <a-flex gap="small" horizontal>
-          <a-input v-model:value="urlForm.icon"/>
+          <a-input v-model:value="urlForm.icon" :maxlength="100"/>
           <a-button type="primary" @click="fetchIcon">自动获取</a-button>
         </a-flex>
       </a-form-item>
