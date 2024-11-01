@@ -12,7 +12,7 @@
         :src="icon"
         class="icon"
       >
-        {{ name }}
+        {{ name.slice(0, 4) }}
       </a-avatar>
     </a-popover>
 

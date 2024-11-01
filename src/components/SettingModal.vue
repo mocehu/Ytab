@@ -49,10 +49,10 @@
         <a-layout style="width: fit-content">
           <div
             :style="{
-              padding: '24px',
+              padding: '2.8rem 1.5rem',
               background: 'transparent',
-              minHeight: '420px',
-              minWidth: '540px',
+              minHeight: '26.25rem',
+              minWidth: '18rem',
             }"
           >
             <component :is="currentComponent" />
@@ -132,4 +132,8 @@ const onSelect = ({ key }) => {
 };
 </script>
 
-<style scoped></style>
+<style scoped>
+:deep(.ant-layout-sider-zero-width-trigger) {
+  top: 0px;
+}
+</style>

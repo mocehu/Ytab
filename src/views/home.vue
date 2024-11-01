@@ -92,6 +92,7 @@
   <a-layout-footer style="text-align: center; color: black">
     {{ footer_text }}
   </a-layout-footer>
+  <div class="frosted-glass" />
 </template>
 
 <script setup>
@@ -124,6 +125,8 @@ const searchRefs = ref(null);
 onMounted(async () => {
   footer_text.value = await fetchSettingByKey("footer");
   await fetchGroups();
+  const themeColor = localStorage.getItem("theme") !== null ? localStorage.getItem("theme") : 'light';
+  themeStore.changeTheme(themeColor);
 });
 
 const showSearchModal = async () => {
@@ -176,7 +179,6 @@ const fetchGroups = async () => {
     const res = await home.getSettingByKey("backgroundImage_model");
     if (res.data.value) {
       themeStore.changeBackgroundImage(res.data.value);
-      themeStore.isFrostedGlass = true;
     }
   } catch (error) {
     message.error("获取分组失败", error);
