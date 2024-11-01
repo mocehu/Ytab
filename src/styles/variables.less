@@ -1,28 +1,32 @@
 body {
   z-index: -3;
 }
+
 .dark {
-  background: linear-gradient(180deg, #434343 0%, black 100%);
+  background: linear-gradient(0deg, #434343 0%, black 100%);
+
   .icon_group_card {
     background: rgba(0, 0, 0, 0.5);
     border: 0;
   }
 }
+
 .light {
-  background: linear-gradient(
-    180deg,
-    #4592ffcc 0%,
-    rgba(255, 255, 255, 0.3) 65.97%
-  );
+  background: linear-gradient(180deg,
+  #4592ffcc 0%,
+  rgba(255, 255, 255, 0.3) 65.97%);
+
   .icon_group_card {
     background: rgba(255, 255, 255, 0.5);
     border: 0;
+
     .ant-card-body {
       border-radius: 16px;
     }
   }
-  
+
 }
+
 .icon_group_card::before {
   content: "";
   position: absolute;
@@ -30,7 +34,7 @@ body {
   bottom: 0;
   left: 0;
   right: 0;
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(20px) contrast(1.2) brightness(1.2);
   border-radius: 16px;
   z-index: -1;
 }

@@ -1,3 +1,7 @@
+<p align="center">
+  <a><img src="assets/ytab_md_logo.png" alt="Ytab" width="200"/></a>
+</p>
+
 # YTab
 
 基于 Vue3 + Vite + Antdv 4.0 开发的标签页导航
@@ -5,7 +9,6 @@
 本项目非纯前端项目，依赖后端接口
 
 [后端项目地址](https://gitee.com/mocehu/ytab_backend_fastapi)
-
 
 ## 项目初始化
 
@@ -36,7 +39,6 @@ npm run build
 ![image-20241029161616382](assets/image-20241029161616382.png)
 
 ![image-20241029161634207](assets/image-20241029161634207.png)
-
 
 ## TODO
 
