@@ -50,6 +50,7 @@
           <div
             :style="{
               padding: '2.8rem 1.5rem',
+              width: '30vw',
               background: 'transparent',
               minHeight: '26.25rem',
               minWidth: '18rem',
