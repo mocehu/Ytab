@@ -3,7 +3,7 @@
     <a-float-button-group shape="circle" :style="{ right: '24px' }">
       <a-popover trigger="hover">
         <template #content>
-          <p>{{ themes ? "黑夜" : "白天" }}</p>
+          <p>{{ themes ? "深色" : "浅色" }}</p>
         </template>
         <a-float-button @click="changeTheme">
           <template #icon>
@@ -31,8 +31,6 @@
         <a-layout-sider
           breakpoint="lg"
           collapsed-width="0"
-          @collapse="onCollapse"
-          @breakpoint="onBreakpoint"
           theme="light"
         >
           <a-menu
@@ -51,10 +49,11 @@
         <a-layout style="width: fit-content">
           <div
             :style="{
-              padding: '24px',
+              padding: '2.8rem 1.5rem',
+              width: '30vw',
               background: 'transparent',
-              minHeight: '420px',
-              minWidth: '540px',
+              minHeight: '26.25rem',
+              minWidth: '18rem',
             }"
           >
             <component :is="currentComponent" />
@@ -124,14 +123,6 @@ const handleOk = () => {
   }, 2000);
 };
 
-const onCollapse = (collapsed, type) => {
-  // console.log(collapsed, type);
-};
-
-const onBreakpoint = (broken) => {
-  // console.log(broken);
-};
-
 const onSelect = ({ key }) => {
   for (const item of settings_items) {
     if (item.key === key) {
@@ -142,4 +133,8 @@ const onSelect = ({ key }) => {
 };
 </script>
 
-<style scoped></style>
+<style scoped>
+:deep(.ant-layout-sider-zero-width-trigger) {
+  top: 0px;
+}
+</style>

@@ -13,6 +13,7 @@ const useThemeStore = defineStore("Theme", {
         algorithm: theme.defaultAlgorithm,
       },
       isFrostedGlass: false,
+      isDarkTheme: false,
     };
   },
   actions: {
@@ -21,24 +22,34 @@ const useThemeStore = defineStore("Theme", {
       this.theme.token.colorPrimary = res.data.value;
     },
     changeTheme(color) {
+      if (typeof color === "string") {
+        color = color === "light" ? true : false;
+      }
+      this.getTheme(color);
+    },
+    getTheme(state) {
       const body = document.body;
-      if (color) {
+      if (state) {
         this.theme.algorithm = theme.defaultAlgorithm;
+        this.isDarkTheme = false;
         body.classList.remove("dark");
         body.classList.add("light");
+        localStorage.setItem("theme", "light");
       } else {
         this.theme.algorithm = theme.darkAlgorithm;
+        this.isDarkTheme = true;
         body.classList.add("dark");
         body.classList.remove("light");
+        localStorage.setItem("theme", "dark");
       }
     },
     changeBackgroundImage(image) {
-      const body = document.body;
+      const frostedGlass = document.querySelector(".frosted-glass");
       if (image) {
-        body.style.backgroundImage = `url(${image})`;
+        frostedGlass.style.background = `url(${image}) no-repeat center center / cover`;
         this.isFrostedGlass = true;
       } else {
-        body.style.backgroundImage = "";
+        frostedGlass.style.background = "";
         this.isFrostedGlass = false;
       }
     },

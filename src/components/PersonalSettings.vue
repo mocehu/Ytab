@@ -2,19 +2,20 @@
   <div>
     <a-flex vertical gap="small" justify="center">
       <a-button type="primary" @click="addSetting" style="width: fit-content"
-        >新增设置</a-button
+      >新增设置
+      </a-button
       >
 
       <a-list
-        item-layout="horizontal"
-        :data-source="settings"
-        v-if="settings.length"
+          item-layout="horizontal"
+          :data-source="settings"
+          v-if="settings.length"
       >
         <template #renderItem="{ item }">
           <a-list-item>
             <a-list-item-meta
-              :title="item.description"
-              :description="item.key"
+                :title="item.description"
+                :description="item.key"
             />
             <a-popover trigger="hover">
               <template #content>
@@ -22,13 +23,15 @@
               </template>
               <div>{{ item.value.slice(0, 7) }}<span v-if="item.value.length > 7">...</span></div>
             </a-popover>
-            
+
             <template #actions>
               <a-button type="primary" @click="editSetting(item)"
-                >编辑</a-button
+              >编辑
+              </a-button
               >
               <a-button type="primary" danger @click="deleteSetting(item.id)"
-                >删除</a-button
+              >删除
+              </a-button
               >
             </template>
           </a-list-item>
@@ -38,28 +41,31 @@
 
     <!-- 编辑/添加设置的模态框 -->
     <a-modal
-      :open="isEditing"
-      title="新增/编辑设置项"
-      @cancel="closeEditModal"
-      @ok="handleEdit"
+        :open="isEditing"
+        title="新增/编辑设置项"
+        @cancel="closeEditModal"
+        @ok="handleEdit"
     >
       <a-flex vertical gap="small">
         <span>键名</span>
-        <a-input v-model:value="currentSetting.key" placeholder="键名" />
+        <a-input v-model:value="currentSetting.key" placeholder="键名"/>
         <span>值</span>
-        <div class="input-colorPicker-box">
-          <a-input v-model:value="currentSetting.value" placeholder="值" />
-          <el-color-picker
-            v-if="colorPicker"
-            v-model:value="color"
-            class="color-picker"
-            @change="handleColorChange"
+        <a-flex gap="small" align="center" justify="space-between">
+          <a-input v-model:value="currentSetting.value" placeholder="值" type="text"/>
+          <DynamicInput
+              :input-type="currentSetting.input_type"
+              v-model="currentSetting.value"
           />
-        </div>
+        </a-flex>
         <span>描述</span>
         <a-input
-          v-model:value="currentSetting.description"
-          placeholder="描述"
+            v-model:value="currentSetting.description"
+            placeholder="描述"
+        />
+        <span>数值控件类型</span>
+        <a-input
+            v-model:value="currentSetting.input_type"
+            placeholder="数值控件类型"
         />
       </a-flex>
     </a-modal>
@@ -67,15 +73,16 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue";
+import {onMounted, ref} from "vue";
 import useThemeStore from "@/stores/modules/theme";
-import { Empty, List, Input, Modal, Button, message } from "ant-design-vue";
+import {message} from "ant-design-vue";
 import * as home from "@/api/home/index";
-import elColorPicker from "el-color-picker";
+import DynamicInput from "@/components/DynamicInput.vue";
+
 const themeStore = useThemeStore();
 const settings = ref([]);
 const isEditing = ref(false);
-const currentSetting = ref({ description: "", id: null, key: "", value: "" });
+const currentSetting = ref({description: "", id: null, key: "", value: "", input_type: ""});
 const colorPicker = ref("");
 const color = ref(themeStore.theme.token.colorPrimary);
 onMounted(() => {
@@ -94,9 +101,9 @@ const fetchSettings = async () => {
 
 // 新增设置
 const addSetting = () => {
-  currentSetting.value = { description: "", id: null, key: "", value: "" };
+  currentSetting.value = {description: "", id: null, key: "", value: ""};
   colorPicker.value =
-    currentSetting.value.key === "themeColor_model" ? true : false;
+      currentSetting.value.key === "themeColor_model";
   isEditing.value = true;
 };
 
@@ -127,16 +134,16 @@ const deleteSetting = async (id) => {
 
 // 编辑设置项
 const editSetting = (item) => {
-  colorPicker.value = item.key === "themeColor_model" ? true : false;
+  colorPicker.value = item.key === "themeColor_model";
   color.value = item.value;
-  currentSetting.value = { ...item };
+  currentSetting.value = {...item};
   isEditing.value = true;
 };
 
 // 关闭编辑模态框
 const closeEditModal = () => {
   color.value = "";
-  currentSetting.value = { description: "", id: null, key: "", value: "" };
+  currentSetting.value = {description: "", id: null, key: "", value: "", input_type: ""};
   isEditing.value = false;
 };
 
@@ -148,18 +155,4 @@ const handleColorChange = (color) => {
 </script>
 
 <style scoped>
-.input-colorPicker-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.color-picker {
-  width: 32px;
-  height: 32px;
-  margin-right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
 </style>
