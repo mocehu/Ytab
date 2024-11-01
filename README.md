@@ -1,6 +1,6 @@
 # YTab
 
-基于 Vue3 + Vite + Antdv 4.0 开发的标签页导航
+基于 Vue3 + Vite + Antdv 4.x 开发的标签页导航
 
 本项目非纯前端项目，依赖后端接口
 
