@@ -148,16 +148,21 @@ const onSelect = ({ key }) => {
 // 折叠
 const toggle = () => {
   collapsed.value = !collapsed.value;
-  if(window.innerWidth >= 1500) {
-    isPaddingLeft.value = collapsed.value;
-  } else {
-    isPaddingLeft.value = true;
-  }
+  checkPadding();
 };
 const onCollapse = (coll) => {
   collapsed.value = coll;
 };
 
+
+// 检查设备宽度 是否添加内边距
+const checkPadding = () => {
+  if(window.innerWidth >= 1500) {
+    isPaddingLeft.value = collapsed.value;
+  } else {
+    isPaddingLeft.value = true;
+  }
+}
 // 检查设备宽度 显示与隐藏切换按钮
 const checkDeviceType = () => {
   isVisibleCollapsed.value = window.innerWidth > 992 ? true : false;
@@ -165,6 +170,7 @@ const checkDeviceType = () => {
     
 onMounted(() => {
   checkDeviceType();
+  checkPadding();
   window.addEventListener('resize', checkDeviceType);
 });
 onUnmounted(() => {
