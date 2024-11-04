@@ -27,11 +27,14 @@
     <a-modal v-model:open="open" @ok="handleOk" width="fit-content">
       <template #footer> </template>
       <a-typography-title :level="3">设置</a-typography-title>
-      <a-layout style="position: relative;">
+      <a-layout style="position: relative">
         <a-layout-sider
+          ref="siderRefs"
           breakpoint="lg"
-          collapsed-width="0"
+          :collapsed-width="0"
+          :collapsed="collapsed"
           theme="light"
+          @collapse="onCollapse"
         >
           <a-menu
             v-model:selectedKeys="selectedKeys"
@@ -45,12 +48,16 @@
               <span class="nav-text">{{ settings_item.label }}</span>
             </a-menu-item>
           </a-menu>
+          <a-button v-if="isVisibleCollapsed" @click="toggle" class="trigger" type="link">
+            <MenuFoldOutlined v-if="collapsed" />
+            <MenuUnfoldOutlined v-else />
+          </a-button>
         </a-layout-sider>
         <a-layout style="width: fit-content">
           <div
             :style="{
-              padding: '0 0.8rem',
-              paddingTop: '2.5rem',
+              padding: '0.8rem',
+              paddingLeft: isPaddingLeft ? '0.8rem' : '13.3rem',
               width: '30vw',
               background: 'transparent',
               minHeight: '26.25rem',
@@ -66,7 +73,7 @@
 </template>
 
 <script setup>
-import { ref, shallowRef } from "vue";
+import { ref, shallowRef, nextTick, watch, onMounted, onUnmounted } from "vue";
 import useThemeStore from "@/stores/modules/theme";
 import GroupManagement from "./GroupManagement.vue"; // 假设有这个组件
 import PersonalSettings from "./PersonalSettings.vue"; // 假设有这个组件
@@ -77,11 +84,17 @@ import {
   SettingOutlined,
   SyncOutlined,
   BulbFilled,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
 } from "@ant-design/icons-vue"; // 假设有这个组件
+const siderRefs = ref(null);
 const themeStore = useThemeStore();
 const themes = ref(true);
 const loading = ref(false);
 const open = ref(false);
+const collapsed = ref(false);
+const isVisibleCollapsed = ref(false);
+const isPaddingLeft = ref(false);
 const selectedKeys = ref(["1"]); // 默认选中第一个
 let currentComponent = shallowRef(GroupManagement); // 默认显示的组件
 const settings_items = [
@@ -110,7 +123,8 @@ const changeTheme = () => {
   themes.value = !themes.value;
   themeStore.changeTheme(themes.value);
 };
-const showModal = () => {
+const showModal = async () => {
+  await nextTick();
   open.value = true;
 };
 const reload = () => {
@@ -132,15 +146,63 @@ const onSelect = ({ key }) => {
     }
   }
 };
+
+// 折叠
+const toggle = () => {
+  collapsed.value = !collapsed.value;
+  if(window.innerWidth >= 1500) {
+    isPaddingLeft.value = collapsed.value;
+  } else {
+    isPaddingLeft.value = true;
+  }
+};
+const onCollapse = (coll) => {
+  collapsed.value = coll;
+};
+
+watch(
+  () => siderRefs.value,
+  async (newValue) => {
+    if (newValue) {
+      siderRefs.value = newValue;
+    }
+  }
+);
+// 检查设备宽度 显示与隐藏切换按钮
+const checkDeviceType = () => {
+  isVisibleCollapsed.value = window.innerWidth > 992 ? true : false;
+};
+    
+onMounted(() => {
+  checkDeviceType(); // 组件挂载时检查设备类型
+  window.addEventListener('resize', checkDeviceType); // 监听窗口大小变化
+});
+onUnmounted(() => {
+  window.removeEventListener('resize', checkDeviceType); // 清除监听
+});
 </script>
 
 <style scoped>
 :deep(.ant-layout-sider-zero-width-trigger) {
   top: 0px;
 }
-/* :deep(.ant-layout-sider-light) {
+:deep(.ant-layout-sider-light) {
   position: absolute;
   z-index: 1;
   height: 100%;
-} */
+  .ant-layout-sider-zero-width-trigger {
+    display: flex !important;
+  }
+}
+.trigger {
+  position: absolute;
+  left: 50px;
+  top: -40px;
+  z-index: 1;
+  font-size: 1.2rem;
+  color: #0aa574;
+}
+.trigger:hover {
+  color: #0aa574;
+}
 </style>
