@@ -29,7 +29,6 @@
       <a-typography-title :level="3">设置</a-typography-title>
       <a-layout style="position: relative">
         <a-layout-sider
-          ref="siderRefs"
           breakpoint="lg"
           :collapsed-width="0"
           :collapsed="collapsed"
@@ -48,7 +47,7 @@
               <span class="nav-text">{{ settings_item.label }}</span>
             </a-menu-item>
           </a-menu>
-          <a-button v-if="isVisibleCollapsed" @click="toggle" class="trigger" type="link">
+          <a-button v-if="isVisibleCollapsed" @click="toggle" class="trigger" size="" type="primary">
             <MenuFoldOutlined v-if="collapsed" />
             <MenuUnfoldOutlined v-else />
           </a-button>
@@ -73,7 +72,7 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, nextTick, watch, onMounted, onUnmounted } from "vue";
+import { ref, shallowRef, nextTick, onMounted, onUnmounted } from "vue";
 import useThemeStore from "@/stores/modules/theme";
 import GroupManagement from "./GroupManagement.vue"; // 假设有这个组件
 import PersonalSettings from "./PersonalSettings.vue"; // 假设有这个组件
@@ -86,8 +85,7 @@ import {
   BulbFilled,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
-} from "@ant-design/icons-vue"; // 假设有这个组件
-const siderRefs = ref(null);
+} from "@ant-design/icons-vue";
 const themeStore = useThemeStore();
 const themes = ref(true);
 const loading = ref(false);
@@ -96,7 +94,7 @@ const collapsed = ref(false);
 const isVisibleCollapsed = ref(false);
 const isPaddingLeft = ref(false);
 const selectedKeys = ref(["1"]); // 默认选中第一个
-let currentComponent = shallowRef(GroupManagement); // 默认显示的组件
+let currentComponent = shallowRef(GroupManagement); 
 const settings_items = [
   {
     key: "1",
@@ -160,25 +158,17 @@ const onCollapse = (coll) => {
   collapsed.value = coll;
 };
 
-watch(
-  () => siderRefs.value,
-  async (newValue) => {
-    if (newValue) {
-      siderRefs.value = newValue;
-    }
-  }
-);
 // 检查设备宽度 显示与隐藏切换按钮
 const checkDeviceType = () => {
   isVisibleCollapsed.value = window.innerWidth > 992 ? true : false;
 };
     
 onMounted(() => {
-  checkDeviceType(); // 组件挂载时检查设备类型
-  window.addEventListener('resize', checkDeviceType); // 监听窗口大小变化
+  checkDeviceType();
+  window.addEventListener('resize', checkDeviceType);
 });
 onUnmounted(() => {
-  window.removeEventListener('resize', checkDeviceType); // 清除监听
+  window.removeEventListener('resize', checkDeviceType);
 });
 </script>
 
@@ -196,13 +186,9 @@ onUnmounted(() => {
 }
 .trigger {
   position: absolute;
-  left: 50px;
-  top: -40px;
+  left: 60px;
+  top: -42px;
   z-index: 1;
   font-size: 1.2rem;
-  color: #0aa574;
-}
-.trigger:hover {
-  color: #0aa574;
 }
 </style>

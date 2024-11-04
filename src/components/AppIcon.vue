@@ -1,23 +1,44 @@
 <template>
-  <div class="app-icon" @contextmenu.prevent="showMenu">
-    <a-popover trigger="hover">
-      <template #content>
-        <p v-if="description">{{ description }}</p>
-        <p v-if="!description">空空如也</p>
-      </template>
+  <div
+    class="app-icon"
+    :style="{
+      width: `${widthMultiple}px`,
+      height: `${heightMultiple}px`,
+      padding: `${widthMultiple > 60 && heightMultiple > 60 ? 10 : 0}px`,
+    }"
+    @contextmenu.prevent="showMenu"
+  >
+    <div style="display: flex; align-items: center; width: 100%">
+      <!-- 1x1 -->
+      <a-popover v-if="heightMultiple === 60" trigger="hover">
+        <template #content>
+          <p v-if="description">{{ description }}</p>
+          <p v-if="!description">空空如也</p>
+        </template>
+        <a-avatar shape="square" :src="icon" class="icon" @click="openUrl">
+          {{ name.slice(0, 4) }}
+        </a-avatar>
+      </a-popover>
       <a-avatar
+        v-if="heightMultiple > 60"
         shape="square"
-        :size="64"
-        @click="openUrl"
         :src="icon"
         class="icon"
+        @click="openUrl"
       >
         {{ name.slice(0, 4) }}
       </a-avatar>
-    </a-popover>
-
-    <span class="label">{{ name }}</span>
-
+      <span
+        v-if="widthMultiple > 60"
+        style="font-size: 16px; margin-left: 10px"
+        >{{ name.slice(0, 7) }}</span
+      >
+    </div>
+    <span
+      v-if="widthMultiple > 60 && heightMultiple > 60"
+      style="font-size: 16px; margin-top: 20px"
+      >{{ description }}</span
+    >
     <div
       v-if="menuVisible"
       class="context-menu"
@@ -41,6 +62,12 @@
           <div>分享</div>
         </a-flex>
       </div>
+      <div class="menu_item" @click.stop="showGridSize">
+        <a-flex gap="small">
+          <AppstoreOutlined />
+          <p>布局</p>
+        </a-flex>
+      </div>
     </div>
 
     <a-modal
@@ -59,17 +86,33 @@
         </a-space>
       </a-flex>
     </a-modal>
+    <a-modal
+      v-model:open="gridSizeVisible"
+      title="布局"
+      @ok="gridSizeVisible = false"
+    >
+      <a-flex wrap="wrap" gap="small">
+        <a-button
+          v-for="item in gridSize"
+          :key="item.name"
+          @click="changeGridSize(item.width, item.height)"
+        >
+          {{ item.name }}
+        </a-button>
+      </a-flex>
+    </a-modal>
   </div>
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount } from "vue";
+import { ref, onMounted, onBeforeUnmount } from "vue";
 import { message } from "ant-design-vue";
 import {
   ExclamationCircleOutlined,
   EditOutlined,
   DeleteOutlined,
   ShareAltOutlined,
+  AppstoreOutlined,
 } from "@ant-design/icons-vue";
 import { createVNode } from "vue";
 import { Modal } from "ant-design-vue";
@@ -79,10 +122,30 @@ const props = defineProps({
   icon: String,
   name: String,
   description: String,
+  gutter: Number,
 });
 
 const emit = defineEmits(["edit", "delete"]);
-
+const widthMultiple = ref(60);
+const heightMultiple = ref(60);
+const gridSizeVisible = ref(false);
+const gridSize = ref([
+  {
+    width: 1,
+    height: 1,
+    name: "1x1",
+  },
+  {
+    width: 2,
+    height: 1,
+    name: "2x1",
+  },
+  {
+    width: 2,
+    height: 2,
+    name: "2x2",
+  },
+]);
 const menuVisible = ref(false);
 const shareVisible = ref(false);
 const menuX = ref(0);
@@ -108,7 +171,9 @@ const share_url = () => {
   shareVisible.value = true; // 显示分享对话框
   hideMenu();
 };
-
+const showGridSize = () => {
+  gridSizeVisible.value = true;
+};
 const share_urlOK = () => {
   shareVisible.value = false; // 关闭分享对话框
 };
@@ -163,6 +228,12 @@ const hideMenu = () => {
   menuVisible.value = false;
 };
 
+const changeGridSize = (width = 1, height = 1) => {
+  widthMultiple.value = 60 * width + (width != 1 ? props.gutter : 0);
+  heightMultiple.value = 60 * height + (height != 1 ? props.gutter : 0);
+  emit("gridSize", { width, height });
+};
+
 // 添加全局点击事件监听
 const handleClick = () => hideMenu();
 
@@ -179,15 +250,21 @@ onBeforeUnmount(() => {
 .app-icon {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  position: relative; /* 让删除按钮和右键菜单绝对定位 */
+  align-items: flex-start;
+  justify-content: center;
+  position: relative;
+  border-radius: 10px;
+  cursor: pointer;
 }
 
 .icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
   width: 60px;
   height: 60px;
-  cursor: pointer;
 }
 
 .label {
