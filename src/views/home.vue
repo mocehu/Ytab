@@ -9,32 +9,13 @@
         @click="showSearchModal"
       />
     </a-affix>
-    <a-card v-for="group in groups" :key="group.id" class="icon_group_card">
-      <a-flex gap="large" vertical>
-        <a-typography-title :level="3">{{ group.name }}</a-typography-title>
-        <a-flex wrap="wrap" gap="40">
-          <AppIcon
-            v-for="url in filteredUrlsByGroup(group.id)"
-            :key="url.id"
-            :url="url.url"
-            :icon="url.icon"
-            :name="url.name"
-            :description="url.description"
-            :gutter="40"
-            @edit="editUrl(url)"
-            @delete="deleteUrl(url)"
-          />
-          <a-avatar
-            shape="square"
-            :size="60"
-            @click="addUrl(group.id)"
-            style="background-color: rgba(0, 0, 0, 0.2)"
-          >
-            添加
-          </a-avatar>
-        </a-flex>
-      </a-flex>
-    </a-card>
+    <card-model
+      :groups="groups"
+      :urlsByGroup="urlsByGroup"
+      @addUrl="addUrl"
+      @deleteUrl="deleteUrl"
+      @editUrl="editUrl"
+    />
   </a-flex>
   <a-modal
     v-model:open="isModalVisible"
@@ -100,7 +81,7 @@
 import { ref, reactive, onMounted, nextTick } from "vue";
 import useThemeStore from "@/stores/modules/theme";
 import * as home from "@/api/home/index";
-import AppIcon from "@/components/AppIcon.vue";
+import cardModel from "@/views/card-model.vue";
 import HomeHeader from "@/components/HomeHeader.vue";
 import SearchUrl from "@/components/SearchUrl.vue";
 import { message } from "ant-design-vue";
@@ -119,9 +100,12 @@ const urlForm = reactive({
   icon: "",
   group_id: null,
   description: "",
+  width: "",
+  height: "",
 });
 const searchValue = ref("");
 const searchRefs = ref(null);
+const dragIndex = ref(0);
 
 onMounted(async () => {
   footer_text.value = await fetchSettingByKey("footer");
@@ -143,16 +127,6 @@ const editUrl = (url, search = "") => {
   isModalVisible.value = true;
 };
 
-const getFrostedGlassClass = () => {
-  if (themeStore.isFrostedGlass) {
-    if (themeStore.isDarkTheme) {
-      return "frosted-glass-dark";
-    } else {
-      return "frosted-glass-light";
-    }
-  }
-};
-
 // Handle OK
 const handleOk = async () => {
   if (urlForm.id) {
@@ -160,7 +134,7 @@ const handleOk = async () => {
   } else {
     await home.addListByGroupId(urlForm);
   }
-  isModalVisible.value = false;
+  handleCancel();
   fetchGroups();
   // 等待 DOM 更新
   await nextTick();
@@ -258,11 +232,49 @@ const closeSearchModel = async () => {
   await nextTick();
   searchRefs.value.resetSearchValue();
 };
+
+// 拖拽
+
+function dragstart(e, index) {
+  e.stopPropagation();
+  dragIndex.value = index;
+  setTimeout(() => {
+    e.target.classList.add("moveing");
+  }, 0);
+}
+
+function dragenter(e, index, id) {
+  e.preventDefault();
+  // 拖拽到原位置时不触发
+  if (dragIndex.value !== index) {
+    const source = filteredUrlsByGroup(id)[dragIndex.value];
+    filteredUrlsByGroup(id).splice(dragIndex.value, 1);
+    filteredUrlsByGroup(id).splice(index, 0, source);
+
+    // 更新节点位置
+    dragIndex.value = index;
+  }
+}
+
+function dragover(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+}
+
+function dragend(e) {
+  e.target.classList.remove("moveing");
+}
 </script>
 
 <style scoped>
 .icon_group_card {
   box-shadow: 0 10px 20px 4px rgba(0, 0, 0, 0.05);
   min-width: 360px;
+}
+
+.list-move,
+.list-enter-active,
+.list-leave-active {
+  transition: all 0.2s ease;
 }
 </style>

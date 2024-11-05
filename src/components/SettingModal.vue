@@ -61,6 +61,7 @@
               background: 'transparent',
               minHeight: '26.25rem',
               minWidth: '18rem',
+              maxHeight: '53vh',
             }"
           >
             <component :is="currentComponent" />

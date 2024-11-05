@@ -153,6 +153,9 @@ const handleColorChange = (color) => {
 </script>
 
 <style scoped>
+:deep(.ant-list-item) {
+  padding: 12px !important;
+}
 :deep(.ant-list-item-meta-description) {
   min-width: 2.5rem;
 }
@@ -161,5 +164,6 @@ const handleColorChange = (color) => {
 }
 :deep(.ant-list-item-action) {
   margin-inline-start: 2vw !important;
+  margin-left: 10px !important;
 }
 </style>
