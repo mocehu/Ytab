@@ -62,6 +62,7 @@
               minHeight: '26.25rem',
               minWidth: '18rem',
               maxHeight: '53vh',
+              overflow: 'auto',
             }"
           >
             <component :is="currentComponent" />
