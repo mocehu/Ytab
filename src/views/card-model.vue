@@ -12,12 +12,7 @@
         <AppIcon
           v-for="(url, index) in filteredUrlsByGroup(group.id)"
           :key="url.id"
-          :url="url.url"
-          :icon="url.icon"
-          :name="url.name"
-          :description="url.description"
-          :cardOpacity="cardOpacity"
-          :gutter="40"
+          :url="url"
           :draggable="true"
           @edit="editUrl(url)"
           @delete="deleteUrl(url)"
@@ -27,11 +22,12 @@
           @dragover="dragover"
         />
         <a-avatar
+          :key="group.id"
           shape="square"
           :size="60"
           @click="addUrl(group.id)"
           style="background-color: rgba(0, 0, 0, 0.2)"
-          class="add-icon"
+          class="add-icon aa"
         >
           添加
         </a-avatar>
@@ -46,7 +42,6 @@ import AppIcon from "@/components/AppIcon.vue";
 const props = defineProps(["groups", "urlsByGroup"]);
 const emit = defineEmits(["addUrl", "deleteUrl", "editUrl"]);
 const dragIndex = ref(0);
-const cardOpacity = ref(1);
 // Perform search
 const editUrl = (url, search = "") => {
   emit("editUrl", url, search);
@@ -67,11 +62,10 @@ const deleteUrl = (id) => {
 
 function dragstart(e, index) {
   e.stopPropagation();
-    dragIndex.value = index;
-  cardOpacity.value = 0;
+  dragIndex.value = index;
   setTimeout(() => {
-      e.target.classList.add("moveing");
-      e.target.style.opacity = 0;
+    e.target.classList.add("moveing");
+    e.target.parentElement.style.opacity = 0;
   }, 0);
 }
 
@@ -84,7 +78,6 @@ function dragenter(e, index, id) {
     filteredUrlsByGroup(id).splice(index, 0, source);
     // 更新节点位置
     dragIndex.value = index;
-    // console.log('拖拽完成', filteredUrlsByGroup(id));
   }
 }
 
@@ -94,13 +87,15 @@ function dragover(e) {
 }
 
 function dragend(e) {
-    cardOpacity.value = 1;
-    e.target.classList.remove("moveing");
-    e.target.style.opacity = 1; 
+  e.target.classList.remove("moveing");
+  e.target.parentElement.style.opacity = 1;
 }
 </script>
 
 <style scoped>
+.ant-card {
+  min-width: 360px;
+}
 .icon_group_card {
   box-shadow: 0 10px 20px 4px rgba(0, 0, 0, 0.05);
   min-width: 360px;
@@ -115,23 +110,42 @@ function dragend(e) {
   grid-template-columns: repeat(12, 1fr);
   gap: 2.4vw;
 }
-/* 针对小屏幕的自适应布局 */
-@media (max-width: 768px) {
+
+@media (max-width: 1130px) {
   .container {
-    grid-template-columns: repeat(6, 1fr); /* 小屏幕使用 6 列 */
-    gap: 5vw; /* 调整 gap */
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5vw;
   }
-  
 }
 
-/* 针对更小屏幕（例如手机） */
+@media (max-width: 900px) {
+  .container {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5vw;
+  }
+}
+
+@media (max-width: 600px) {
+  .container {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5vw;
+  }
+}
+
 @media (max-width: 480px) {
   .container {
-    grid-template-columns: repeat(3, 1fr); /* 极小屏幕使用 4 列 */
-    gap: 8vw; /* 更大的 gap */
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8vw;
   }
   .add-icon {
     margin: 0 0 3.2vw 3.2vw;
+  }
+}
+
+@media (max-width: 380px) {
+  .container {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2.4vw;
   }
 }
 

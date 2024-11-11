@@ -12,6 +12,17 @@
           </template>
         </a-float-button>
       </a-popover>
+      <a-popover v-if="isShowModel" trigger="hover">
+        <template #content>
+          <p>{{ props.showModel === 'card' ? "组件模式" : "卡片模式" }}</p>
+        </template>
+        <a-float-button @click="changeModel">
+          <template #icon>
+            <LayoutOutlined v-if="props.showModel === 'card'" />
+            <AppstoreOutlined v-else />
+          </template>
+        </a-float-button>
+      </a-popover>
       <a-float-button @click="showModal">
         <template #icon>
           <SettingOutlined />
@@ -47,7 +58,13 @@
               <span class="nav-text">{{ settings_item.label }}</span>
             </a-menu-item>
           </a-menu>
-          <a-button v-if="isVisibleCollapsed" @click="toggle" class="trigger" size="" type="primary">
+          <a-button
+            v-if="isVisibleCollapsed"
+            @click="toggle"
+            class="trigger"
+            size=""
+            type="primary"
+          >
             <MenuFoldOutlined v-if="collapsed" />
             <MenuUnfoldOutlined v-else />
           </a-button>
@@ -62,6 +79,7 @@
               minHeight: '26.25rem',
               minWidth: '18rem',
               maxHeight: '53vh',
+              overflow: 'auto',
             }"
           >
             <component :is="currentComponent" />
@@ -86,16 +104,21 @@ import {
   BulbFilled,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  AppstoreOutlined,
+  LayoutOutlined
 } from "@ant-design/icons-vue";
 const themeStore = useThemeStore();
+const props = defineProps(["showModel"]);
+const emit = defineEmits(["changeModel"]);
 const themes = ref(true);
 const loading = ref(false);
 const open = ref(false);
 const collapsed = ref(false);
 const isVisibleCollapsed = ref(false);
 const isPaddingLeft = ref(false);
+const isShowModel = ref(true);
 const selectedKeys = ref(["1"]); // 默认选中第一个
-let currentComponent = shallowRef(GroupManagement); 
+let currentComponent = shallowRef(GroupManagement);
 const settings_items = [
   {
     key: "1",
@@ -121,6 +144,10 @@ const settings_items = [
 const changeTheme = () => {
   themes.value = !themes.value;
   themeStore.changeTheme(themes.value);
+};
+const changeModel = () => {
+  const model = props.showModel === "card" ? "component" : "card";
+  emit("changeModel", model);
 };
 const showModal = async () => {
   await nextTick();
@@ -155,27 +182,41 @@ const onCollapse = (coll) => {
   collapsed.value = coll;
 };
 
-
 // 检查设备宽度 是否添加内边距
 const checkPadding = () => {
-  if(window.innerWidth >= 1500) {
+  if (window.innerWidth >= 1500) {
     isPaddingLeft.value = collapsed.value;
   } else {
     isPaddingLeft.value = true;
   }
-}
+};
 // 检查设备宽度 显示与隐藏切换按钮
 const checkDeviceType = () => {
   isVisibleCollapsed.value = window.innerWidth > 992 ? true : false;
 };
-    
-onMounted(() => {
+
+// 检查组件模式是否显示
+const checkModel = () => {
+  if (window.innerWidth < 1330) {
+    isShowModel.value = false;
+  } else {
+    isShowModel.value = true;
+  }
+};
+
+// 监听视口变化
+const handleResize = () => {
   checkDeviceType();
   checkPadding();
-  window.addEventListener('resize', checkDeviceType);
+  checkModel();
+};
+
+onMounted(() => {
+  handleResize();
+  window.addEventListener("resize", handleResize);
 });
 onUnmounted(() => {
-  window.removeEventListener('resize', checkDeviceType);
+  window.removeEventListener("resize", handleResize);
 });
 </script>
 

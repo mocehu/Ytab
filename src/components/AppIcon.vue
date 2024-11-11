@@ -5,21 +5,20 @@
     @dragstart="dragStart"
     @dragend="dragEnd"
   >
-    <!-- 1x1 -->
     <a-popover trigger="hover">
       <template #content>
-        <p v-if="description">{{ description }}</p>
-        <p v-if="!description">空空如也</p>
+        <p v-if="url.description">{{ url.description }}</p>
+        <p v-else>空空如也</p>
       </template>
-      <a-avatar shape="square" :src="icon" class="icon" @click="openUrl">
-        {{ name.slice(0, 4) }}
+      <a-avatar shape="square" :src="url.icon" class="icon" @click="openUrl(url.url)">
+        {{ url.name.slice(0, 4) }}
       </a-avatar>
     </a-popover>
     <span
       v-if="isShowName"
       :style="{ opacity: opacity }"
       style="margin-top: 6px"
-      >{{ name }}</span
+      >{{ url.name }}</span
     >
     <div
       v-if="menuVisible"
@@ -76,14 +75,9 @@ import {
 } from "@ant-design/icons-vue";
 import { createVNode } from "vue";
 import { Modal } from "ant-design-vue";
-
+import { openUrl } from "@/utils/link";
 const props = defineProps({
-  url: String,
-  icon: String,
-  name: String,
-  description: String,
-  gutter: Number,
-  cardOpacity: Number,
+  url: Object
 });
 
 const emit = defineEmits(["edit", "delete"]);
@@ -93,16 +87,7 @@ const shareVisible = ref(false);
 const menuX = ref(0);
 const menuY = ref(0);
 const opacity = ref(1);
-const openUrl = () => {
-  let formattedUrl = props.url;
 
-  // 检查网址是否以 http:// 或 https:// 开头
-  if (!/^https?:\/\//i.test(formattedUrl)) {
-    formattedUrl = `http://${formattedUrl}`; // 默认添加 http://
-  }
-
-  window.open(formattedUrl, "_blank");
-};
 
 const edit = () => {
   emit("edit");
@@ -110,23 +95,22 @@ const edit = () => {
 };
 
 const share_url = () => {
-  shareVisible.value = true; // 显示分享对话框
+  shareVisible.value = true;
   hideMenu();
 };
 
 const share_urlOK = () => {
-  shareVisible.value = false; // 关闭分享对话框
+  shareVisible.value = false;
 };
 
 const copyToClipboard = () => {
   navigator.clipboard
-    .writeText(props.url)
+    .writeText(props.url.url)
     .then(() => {
       message.success("已复制到剪贴板！");
     })
     .catch((err) => {
       message.error("复制失败！");
-      console.error("Error copying text: ", err);
     });
 };
 
@@ -142,9 +126,9 @@ const showDeleteConfirm = () => {
       hideMenu();
       message.success("删除成功");
     },
-    onCancel() {
-      message.info("取消");
-    },
+    // onCancel() {
+    //   message.info("取消");
+    // },
   });
 };
 
@@ -177,7 +161,7 @@ const dragEnd = () => {
   opacity.value = 1;
 };
 
-// 添加全局点击事件监听
+// 添加全局点击事件监听  
 const handleClick = () => hideMenu();
 
 onMounted(() => {
@@ -231,7 +215,7 @@ onBeforeUnmount(() => {
 }
 
 .menu_item:hover {
-  background-color: rgba(0, 0, 0, 0.1); /* 悬停高亮 */
+  background-color: rgba(0, 0, 0, 0.1);
   border-radius: 8px;
 }
 </style>

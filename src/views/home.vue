@@ -10,11 +10,17 @@
       />
     </a-affix>
     <card-model
+      v-if="showModel === 'card'"
       :groups="groups"
       :urlsByGroup="urlsByGroup"
       @addUrl="addUrl"
       @deleteUrl="deleteUrl"
       @editUrl="editUrl"
+    />
+    <component-model
+      v-if="showModel === 'component'"
+      :groupID="groupID"
+      @changeModel="changeModel"
     />
   </a-flex>
   <a-modal
@@ -70,18 +76,25 @@
     @refreshList="fetchGroups"
     @openEdit="editUrl"
   />
-  <SettingModal />
+  <SettingModal :showModel="showModel" @changeModel="changeModel" />
   <a-layout-footer style="text-align: center; color: black">
     {{ footer_text }}
   </a-layout-footer>
   <div class="frosted-glass" />
+  <ComponentGroups
+    v-if="showModel === 'component'"
+    :groups="groups"
+    @handleGroupClick="handleGroupClick"
+  />
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, nextTick } from "vue";
 import useThemeStore from "@/stores/modules/theme";
 import * as home from "@/api/home/index";
+import ComponentGroups from "@/components/component-groups.vue";
 import cardModel from "@/views/card-model.vue";
+import componentModel from "@/views/component-model.vue";
 import HomeHeader from "@/components/HomeHeader.vue";
 import SearchUrl from "@/components/SearchUrl.vue";
 import { message } from "ant-design-vue";
@@ -91,8 +104,10 @@ const emit = defineEmits(["refreshSearch"]);
 const themeStore = useThemeStore();
 const searchIsModalVisible = ref(false);
 const isModalVisible = ref(false);
-const footer_text = ref("Created by Ant UED");
+const showModel = ref("component");
+const footer_text = ref("Welcome to Y-Tab");
 const groups = ref([]);
+const groupID = ref(1);
 const urlsByGroup = reactive({});
 const urlForm = reactive({
   url: "",
@@ -100,12 +115,9 @@ const urlForm = reactive({
   icon: "",
   group_id: null,
   description: "",
-  width: "",
-  height: "",
 });
 const searchValue = ref("");
 const searchRefs = ref(null);
-const dragIndex = ref(0);
 
 onMounted(async () => {
   footer_text.value = await fetchSettingByKey("footer");
@@ -126,7 +138,10 @@ const editUrl = (url, search = "") => {
   searchValue.value = search;
   isModalVisible.value = true;
 };
-
+// 切换模式
+const changeModel = (model) => {
+  showModel.value = model;
+};
 // Handle OK
 const handleOk = async () => {
   if (urlForm.id) {
@@ -171,10 +186,6 @@ const fetchUrlsByGroup = async (group_id) => {
   } catch (error) {
     message.error(`获取分组 ${group_id} 的网址失败`, error);
   }
-};
-
-const filteredUrlsByGroup = (group_id) => {
-  return urlsByGroup[group_id] || [];
 };
 
 const addUrl = (group_id) => {
@@ -233,43 +244,15 @@ const closeSearchModel = async () => {
   searchRefs.value.resetSearchValue();
 };
 
-// 拖拽
-
-function dragstart(e, index) {
-  e.stopPropagation();
-  dragIndex.value = index;
-  setTimeout(() => {
-    e.target.classList.add("moveing");
-  }, 0);
-}
-
-function dragenter(e, index, id) {
-  e.preventDefault();
-  // 拖拽到原位置时不触发
-  if (dragIndex.value !== index) {
-    const source = filteredUrlsByGroup(id)[dragIndex.value];
-    filteredUrlsByGroup(id).splice(dragIndex.value, 1);
-    filteredUrlsByGroup(id).splice(index, 0, source);
-
-    // 更新节点位置
-    dragIndex.value = index;
-  }
-}
-
-function dragover(e) {
-  e.preventDefault();
-  e.dataTransfer.dropEffect = "move";
-}
-
-function dragend(e) {
-  e.target.classList.remove("moveing");
-}
+const handleGroupClick = (id) => {
+  groupID.value = id;
+};
 </script>
 
 <style scoped>
 .icon_group_card {
-  box-shadow: 0 10px 20px 4px rgba(0, 0, 0, 0.05);
-  min-width: 360px;
+  box-shadow: 0 .625rem 1.25rem .25rem rgba(0, 0, 0, 0.05);
+  min-width: 22.5rem;
 }
 
 .list-move,

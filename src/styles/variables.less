@@ -1,11 +1,26 @@
+.app_main_box {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
 body {
+  margin: 0;
+  height: auto !important;
   z-index: -3;
+}
+.ant-popover-inner {
+  border-radius: 10px !important;
+  padding: 6px 12px !important;
+}
+.ant-popover-inner-content > p {
+  margin: 0;
 }
 
 .dark {
   background: linear-gradient(0deg, #434343 0%, black 100%);
 
-  .icon_group_card {
+  .icon_group_card,
+  .box-content {
     background: rgba(0, 0, 0, 0.5);
     border: 0;
   }
@@ -16,7 +31,8 @@ body {
   #4592ffcc 0%,
   rgba(255, 255, 255, 0.3) 65.97%);
 
-  .icon_group_card {
+  .icon_group_card,
+  .box-content {
     background: rgba(255, 255, 255, 0.5);
     border: 0;
 
@@ -47,4 +63,20 @@ body {
   width: 100vw;
   height: 100vh;
   z-index: -2;
+}
+
+// 图标背景色
+.ant-avatar {
+  background: #fff;
+  span {
+    color: #000;
+  }
+}
+
+.aa {
+  background: rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  span {
+    color: #fff;
+  }
 }
