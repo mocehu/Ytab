@@ -14,7 +14,7 @@
       </a-popover>
       <a-popover v-if="isShowModel" trigger="hover">
         <template #content>
-          <p>{{ props.showModel === 'card' ? "组件模式" : "卡片模式" }}</p>
+          <p>{{ props.showModel === "card" ? "组件模式" : "卡片模式" }}</p>
         </template>
         <a-float-button @click="changeModel">
           <template #icon>
@@ -35,77 +35,54 @@
       </a-float-button>
       <a-back-top :visibility-height="0" />
     </a-float-button-group>
-    <a-modal v-model:open="open" @ok="handleOk" width="fit-content">
+    <a-modal
+      v-if="isModelOrDrawer === 'model' && isShowMenu !== 'Mobile'"
+      v-model:open="open"
+      @ok="handleOk"
+      width="800px"
+      :closable="false"
+    >
       <template #footer> </template>
       <a-typography-title :level="3">设置</a-typography-title>
-      <a-layout style="position: relative">
-        <a-layout-sider
-          breakpoint="lg"
-          :collapsed-width="0"
-          :collapsed="collapsed"
-          theme="light"
-          @collapse="onCollapse"
-        >
-          <a-menu
-            v-model:selectedKeys="selectedKeys"
-            mode="inline"
-            @select="onSelect"
-          >
-            <a-menu-item
-              v-for="settings_item in settings_items"
-              :key="settings_item.key"
-            >
-              <span class="nav-text">{{ settings_item.label }}</span>
-            </a-menu-item>
-          </a-menu>
-          <a-button
-            v-if="isVisibleCollapsed"
-            @click="toggle"
-            class="trigger"
-            size=""
-            type="primary"
-          >
-            <MenuFoldOutlined v-if="collapsed" />
-            <MenuUnfoldOutlined v-else />
-          </a-button>
-        </a-layout-sider>
-        <a-layout style="width: fit-content">
-          <div
-            :style="{
-              padding: '0.8rem',
-              paddingLeft: isPaddingLeft ? '0.8rem' : '13.3rem',
-              width: '30vw',
-              background: 'transparent',
-              minHeight: '26.25rem',
-              minWidth: '18rem',
-              maxHeight: '53vh',
-              overflow: 'auto',
-            }"
-          >
-            <component :is="currentComponent" />
-          </div>
-        </a-layout>
-      </a-layout>
+      <SettingContent :isShowMenu="isShowMenu" />
     </a-modal>
+    <a-drawer
+      v-if="isModelOrDrawer === 'drawer' && isShowMenu !== 'Mobile'"
+      v-model:open="open"
+      width="100%"
+      title="设置"
+      placement="right"
+      style="min-width: 780px"
+    >
+      <SettingContent
+        :isShowMenu="isShowMenu"
+        :isModelOrDrawer="isModelOrDrawer"
+      />
+    </a-drawer>
+    <a-drawer
+      v-if="isShowMenu === 'Mobile'"
+      v-model:open="MobileDrawer"
+      title="设置"
+      width="100%"
+      :footer-style="{ textAlign: 'right' }"
+    >
+      <SettingContentMobile :isShow="isShow" />
+    </a-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, shallowRef, nextTick, onMounted, onUnmounted } from "vue";
+import { ref, nextTick, onMounted, onUnmounted } from "vue";
 import useThemeStore from "@/stores/modules/theme";
-import GroupManagement from "./GroupManagement.vue"; // 假设有这个组件
-import PersonalSettings from "./PersonalSettings.vue"; // 假设有这个组件
-import About from "./About.vue";
-import MenuTest from "@/components/MenuTest.vue";
+import SettingContent from "./SettingContent.vue";
+import SettingContentMobile from "./SettingContentMobile.vue";
 import {
   BulbOutlined,
   SettingOutlined,
   SyncOutlined,
   BulbFilled,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
   AppstoreOutlined,
-  LayoutOutlined
+  LayoutOutlined,
 } from "@ant-design/icons-vue";
 const themeStore = useThemeStore();
 const props = defineProps(["showModel"]);
@@ -113,34 +90,11 @@ const emit = defineEmits(["changeModel"]);
 const themes = ref(true);
 const loading = ref(false);
 const open = ref(false);
-const collapsed = ref(false);
-const isVisibleCollapsed = ref(false);
-const isPaddingLeft = ref(false);
+const MobileDrawer = ref(false);
+const isModelOrDrawer = ref("model");
 const isShowModel = ref(true);
-const selectedKeys = ref(["1"]); // 默认选中第一个
-let currentComponent = shallowRef(GroupManagement);
-const settings_items = [
-  {
-    key: "1",
-    label: "分组管理",
-    component: GroupManagement,
-  },
-  {
-    key: "2",
-    label: "全局参数设置",
-    component: PersonalSettings,
-  },
-  {
-    key: "3",
-    label: "关于",
-    component: About,
-  },
-  {
-    key: "4",
-    label: "测试",
-    component: MenuTest,
-  },
-];
+const isShowMenu = ref("PC");
+const isShow = ref("");
 const changeTheme = () => {
   themes.value = !themes.value;
   themeStore.changeTheme(themes.value);
@@ -152,6 +106,8 @@ const changeModel = () => {
 const showModal = async () => {
   await nextTick();
   open.value = true;
+  MobileDrawer.value = true;
+  isShow.value = "menu";
 };
 const reload = () => {
   window.location.reload();
@@ -164,35 +120,18 @@ const handleOk = () => {
   }, 2000);
 };
 
-const onSelect = ({ key }) => {
-  for (const item of settings_items) {
-    if (item.key === key) {
-      currentComponent.value = item.component;
-      break;
-    }
-  }
+// 检查设备类型
+const isMobileDevice = () => {
+  const res = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent
+  );
+  return res;
 };
 
-// 折叠
-const toggle = () => {
-  collapsed.value = !collapsed.value;
-  checkPadding();
-};
-const onCollapse = (coll) => {
-  collapsed.value = coll;
-};
-
-// 检查设备宽度 是否添加内边距
-const checkPadding = () => {
-  if (window.innerWidth >= 1500) {
-    isPaddingLeft.value = collapsed.value;
-  } else {
-    isPaddingLeft.value = true;
-  }
-};
 // 检查设备宽度 显示与隐藏切换按钮
 const checkDeviceType = () => {
-  isVisibleCollapsed.value = window.innerWidth > 992 ? true : false;
+  isModelOrDrawer.value = window.innerWidth > 992 ? "model" : "drawer";
+  isShowMenu.value = isMobileDevice() ? "Mobile" : "PC";
 };
 
 // 检查组件模式是否显示
@@ -207,7 +146,6 @@ const checkModel = () => {
 // 监听视口变化
 const handleResize = () => {
   checkDeviceType();
-  checkPadding();
   checkModel();
 };
 
@@ -220,23 +158,10 @@ onUnmounted(() => {
 });
 </script>
 
-<style scoped>
-:deep(.ant-layout-sider-zero-width-trigger) {
-  top: 0px;
-}
-:deep(.ant-layout-sider-light) {
-  position: absolute;
-  z-index: 1;
-  height: 100%;
-  .ant-layout-sider-zero-width-trigger {
-    display: flex !important;
+<style scoped lang="less">
+.ant-drawer-body {
+  .ant-layout {
+    background: transparent !important;
   }
-}
-.trigger {
-  position: absolute;
-  left: 60px;
-  top: -42px;
-  z-index: 1;
-  font-size: 1.2rem;
 }
 </style>

@@ -49,7 +49,6 @@ const backgroundColor = ref("transparent"); // 新增一个响应式变量用于
 // 计算组件大小
 const computeBoxSize = () => {
   const box = boxContent.value.parentElement;
-  console.log(box);
   if (box) {
     const w = box.offsetWidth;
     const h = box.offsetHeight;

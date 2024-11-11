@@ -1,151 +1,209 @@
 <template>
-  <transition-group
-    name="move"
-    tag="div"
-    class="parent"
-    :style="{ gridTemplateRows: `repeat(${rowCount}, 125px)` }"
-  >
-    <div
-      v-for="(item, index) in groupByID"
-      :key="item.id"
-      class="box"
-      :style="{
-        gridArea: boxes[index].gridArea,
-      }"
-      @click="openUrl(item.url)"
-      @dragstart="dragstart($event, index)"
-      @dragenter="dragenter($event, index)"
-      @dragend="dragend"
-      @dragover="dragover"
+  <div>
+    <a-space>
+      <a-button type="primary" @click="saveLayout">保存布局到本地</a-button>
+      <a-button type="primary" @click="loadLayout">加载本地布局</a-button>
+    </a-space>
+    <VueDraggable
+      ref="el"
+      v-model="local_layout"
+      :animation="250"
+      ghostClass="ghost"
+      class="app_grid"
     >
-      <box-content :item="item" />
-    </div>
-  </transition-group>
+      <div
+        v-for="component in local_layout"
+        :key="component.id"
+        :class="['app_item', component.sizeClass]"
+      >
+        <div
+          v-if="component.isFolder"
+          class="icon_folder"
+          :class="component.folderClass"
+        >
+          <div class="app_mini_icon" v-for="n in 3" :key="n"></div>
+        </div>
+      </div>
+    </VueDraggable>
+  </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, watch } from "vue";
-import * as home from "@/api/home/index";
-import boxContent from "@/components/boxContent.vue";
-import { openUrl } from "@/utils/link";
-const props = defineProps(["groupID"]);
-const emit = defineEmits(["changeModel"]);
-const groupByID = ref([]);
-const boxes = ref([
-  { gridArea: "1 / 3 / 2 / 5" },
-  { gridArea: "1 / 1 / 3 / 3" },
-  { gridArea: "1 / 5 / 2 / 6" },
-  { gridArea: "1 / 6 / 3 / 8" },
-  { gridArea: "1 / 8 / 3 / 9" },
-  { gridArea: "2 / 3 / 4 / 4" },
-  { gridArea: "2 / 4 / 3 / 5" },
-  { gridArea: "2 / 5 / 3 / 6" },
-  { gridArea: "3 / 1 / 4 / 3" },
-  { gridArea: "3 / 4 / 4 / 5" },
-  { gridArea: "3 / 5 / 4 / 6" },
-  { gridArea: "3 / 6 / 4 / 8" },
-  { gridArea: "3 / 8 / 5 / 9" },
-  { gridArea: "4 / 1 / 5 / 2" }
+import { ref, onMounted } from "vue";
+import { VueDraggable } from "vue-draggable-plus";
+
+const local_layout = ref([]);
+const layout = ref([
+  {
+    id: 1,
+    sizeClass: "icon_size_1_2 icon_folder_1_2",
+    isFolder: true,
+    folderClass: "icon_folder_1_2",
+  },
+  {
+    id: 2,
+    sizeClass: "icon_size_2_1 icon_folder_2_1",
+    isFolder: true,
+    folderClass: "icon_folder_2_1",
+  },
+  { id: 3, sizeClass: "icon_size_2_2" },
+  {
+    id: 4,
+    sizeClass: "icon_size_1_2 icon_folder_1_2",
+    isFolder: true,
+    folderClass: "icon_folder_1_2",
+  },
+  { id: 5, sizeClass: "icon_size_2_4" },
+  {
+    id: 6,
+    sizeClass: "icon_size_1_2 icon_folder_1_2",
+    isFolder: true,
+    folderClass: "icon_folder_1_2",
+  },
+  { id: 7, sizeClass: "" },
+  { id: 8, sizeClass: "" },
 ]);
-const rowCount = ref(0);
-const dragIndex = ref(0);
 
-// 获取组件组
-const getGroupByID = async (id) => {
-  const res = await home.getGroupByID(id);
-  groupByID.value = res.data;
+const saveLayout = () => {
+  localStorage.setItem("layout", JSON.stringify(local_layout.value));
+  alert("Layout saved!");
 };
 
-// 计算行数
-const maxFirstNumber = () => {
-  rowCount.value =
-    Math.max(
-      ...boxes.value.map((box) => parseInt(box.gridArea.split(" / ")[0]))
-    ) + 1;
-};
-
-
-// 拖拽
-function dragstart(e, index) {
-  e.stopPropagation();
-  dragIndex.value = index;
-  setTimeout(() => {
-    e.target.classList.add("moveing");
-    e.target.style.opacity = 0;
-  }, 0);
-}
-
-function dragenter(e, index) {
-  e.preventDefault();
-  const id = props.groupByID;
-  // 拖拽到原位置时不触发
-  if (dragIndex.value !== index) {
-    const source = groupByID.value[dragIndex.value];
-    groupByID.value.splice(dragIndex.value, 1);
-    groupByID.value.splice(index, 0, source);
-    // 更新节点位置
-    dragIndex.value = index;
-  }
-}
-
-function dragover(e) {
-  e.preventDefault();
-  e.dataTransfer.dropEffect = "move";
-}
-
-function dragend(e) {
-  e.target.classList.remove("moveing");
-  e.target.style.opacity = 1;
-}
-
-// 监听视口变化的函数
-const handleResize = () => {
-  if (window.innerWidth < 1330) {
-    emit("changeModel", "card");
+const loadLayout = () => {
+  const savedLayout = localStorage.getItem("layout");
+  if (savedLayout) {
+    local_layout.value = JSON.parse(savedLayout);
+    if (local_layout.value.length !== layout.value.length) {
+      local_layout.value = layout.value;
+    }
+  } else {
+    alert("No saved layout found.");
+    local_layout.value = layout.value;
   }
 };
-
-watch(
-  () => props.groupID,
-  (newVal) => {
-    getGroupByID(newVal);
-  }
-);
 
 onMounted(() => {
-  getGroupByID(props.groupID);
-  // 组件挂载时添加 resize 事件监听器
-  window.addEventListener("resize", handleResize);
-  // 初始检查一次
-  handleResize();
-  maxFirstNumber();
-});
-
-// 组件销毁时移除 resize 事件监听器
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", handleResize);
+  loadLayout(); // 初次加载时调用
 });
 </script>
-<style scoped lang="less">
-.parent {
-  display: grid;
-  grid-template-columns: repeat(8, 125px);
-  grid-gap: 40px;
+
+<style scoped>
+.app_grid {
+  --icon-radius: 30px;
+  --icon-size: 100px;
+  --icon-gap-x: 40px;
+  --icon-gap-y: 40px;
   width: 100%;
+  height: fit-content;
+  position: relative;
+  display: grid;
+  user-select: none;
+  grid-template-columns: repeat(8, var(--icon-size));
+  grid-template-rows: repeat(8, var(--icon-size));
+  grid-gap: var(--icon-gap-x) var(--icon-gap-y);
+  justify-content: center;
+  padding-top: 2vh;
+  padding-bottom: 50px;
+  grid-auto-flow: dense;
 }
 
-.box {
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.box:hover {
-  transform: scale(1.05);
+.app_item {
+  border-radius: var(--icon-radius);
+  width: var(--icon-size);
+  height: var(--icon-size);
+
+  background: rgba(0, 0, 0, 0.1);
+  box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.2),
+    inset 0px 0px 0px 1px rgba(0, 0, 0, 0.5),
+    inset 0px 0px 0px 2px rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(100px) contrast(1.2) brightness(1.2);
 }
 
-.move-move,
-.move-enter-active,
-.move-leave-active {
-  transition: all 0.2s ease;
+.icon_size_2_4 {
+  grid-column: span 4;
+  grid-row: span 2;
+  width: calc(var(--icon-size) * 4 + var(--icon-gap-y) * 3);
+  height: calc(var(--icon-size) * 2 + var(--icon-gap-x));
 }
+
+.icon_size_2_2 {
+  grid-column: span 2;
+  grid-row: span 2;
+  width: calc(var(--icon-size) * 2 + var(--icon-gap-y) * 1);
+  height: calc(var(--icon-size) * 2 + var(--icon-gap-x));
+}
+
+.icon_size_1_2 {
+  grid-column: span 2;
+  width: calc(var(--icon-size) * 2 + var(--icon-gap-y) * 1);
+  height: var(--icon-size);
+}
+
+.icon_size_2_1 {
+  grid-row: span 2;
+  width: var(--icon-size);
+  height: calc(var(--icon-size) * 2 + var(--icon-gap-x) * 1);
+}
+
+.icon_folder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon_folder_2_1 {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+}
+
+.icon_folder_1_2 {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: row;
+}
+
+.app_mini_icon {
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 30%;
+  width: calc(var(--icon-size) * 2 / 3 - 10px);
+  height: calc(var(--icon-size) * 2 / 3 - 10px);
+}
+
+/* 屏幕宽度小于1200px时，将列和行重复数量设为6 */
+@media (max-width: 1200px) {
+  .app_grid {
+    grid-template-columns: repeat(6, var(--icon-size));
+    grid-template-rows: repeat(6, var(--icon-size));
+  }
+}
+
+/* 屏幕宽度小于800px时，将列和行重复数量设为4 */
+@media (max-width: 800px) {
+  .app_grid {
+    grid-template-columns: repeat(4, var(--icon-size));
+    grid-template-rows: repeat(4, var(--icon-size));
+  }
+}
+
+/* 屏幕宽度小于500px时，将列和行重复数量设为2 */
+@media (max-width: 500px) {
+  .app_grid {
+    grid-template-columns: repeat(2, var(--icon-size));
+    grid-template-rows: repeat(2, var(--icon-size));
+  }
+}
+
+@media (max-width: 430px) {
+  .app_grid {
+    --icon-radius: 3vw;
+    --icon-size: 16vw;
+    --icon-gap-x: 8vw;
+    --icon-gap-y: 8vw;
+  }
+}
+
 </style>

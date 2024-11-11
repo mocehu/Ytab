@@ -29,7 +29,7 @@
 </template>
 
 <script setup>
-import {ref, reactive, onMounted} from "vue";
+import {ref, onMounted} from "vue";
 import {
   VueDraggable
 } from 'vue-draggable-plus'

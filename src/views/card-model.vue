@@ -106,12 +106,19 @@ function dragend(e) {
   padding: 0;
   width: 100%;
   height: 100%;
+  max-width: 100vw;
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   gap: 2.4vw;
 }
 
-@media (max-width: 1130px) {
+@media (min-width: 2560px) { 
+  .grid-container {
+    grid-template-columns: repeat(8, 1fr); 
+  }
+}
+
+@media (max-width: 1320px) {
   .container {
     grid-template-columns: repeat(8, 1fr);
     gap: 5vw;
@@ -146,6 +153,19 @@ function dragend(e) {
   .container {
     grid-template-columns: repeat(2, 1fr);
     gap: 2.4vw;
+  }
+  .add-icon {
+    margin-left: 12vw;
+  }
+}
+
+@media (max-width: 200px) {
+  .container {
+    grid-template-columns: repeat(1, 1fr);
+    gap: 2.4vw;
+  }
+  .add-icon {
+    margin-left: 31vw;
   }
 }
 

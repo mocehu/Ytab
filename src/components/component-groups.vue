@@ -38,11 +38,13 @@ const handleGroupClick = (id) => {
   top: 50%;
   transform: translateY(-50%);
   width: 3.2vw;
+  min-width: 45px;
+  min-height: 550px;
   height: 60vh;
   border-radius: 10px;
   background-color: rgba(105, 104, 107, 0.6);
   z-index: 1000;
-  opacity: 1;
+  opacity: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -55,8 +57,9 @@ const handleGroupClick = (id) => {
     margin-bottom: 20px;
   }
   .model-group-container {
-    flex: 1;
     width: 100%;
+    min-width: 40px;
+    min-height: 480px;
     display: flex;
     flex-direction: column;
     align-items: center;
