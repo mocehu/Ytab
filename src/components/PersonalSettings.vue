@@ -11,7 +11,22 @@
           v-if="settings.length"
       >
         <template #renderItem="{ item }">
-          <a-list-item>
+          <a-list-item v-if="props.isShowTitle" >
+            <a-list-item-meta
+                :title="item.description.slice(0, 4)"
+            />
+            <template #actions>
+              <a-button type="primary" @click="editSetting(item)"
+              >编辑
+              </a-button
+              >
+              <a-button type="primary" danger @click="deleteSetting(item.id)"
+              >删除
+              </a-button
+              >
+            </template>
+          </a-list-item>
+          <a-list-item v-else>
             <a-list-item-meta
                 :title="item.description.slice(0, 4)"
                 :description="item.key.slice(0, 4)"
@@ -34,6 +49,7 @@
               >
             </template>
           </a-list-item>
+          
         </template>
       </a-list>
     </a-flex>
@@ -76,7 +92,9 @@ import useThemeStore from "@/stores/modules/theme";
 import {message} from "ant-design-vue";
 import * as home from "@/api/home/index";
 import DynamicInput from "@/components/DynamicInput.vue";
-
+const props = defineProps({
+  isShowTitle: String,
+});
 const themeStore = useThemeStore();
 const settings = ref([]);
 const isEditing = ref(false);

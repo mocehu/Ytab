@@ -77,7 +77,7 @@ const loadLayout = () => {
       local_layout.value = layout.value;
     }
   } else {
-    alert("No saved layout found.");
+    alert("未找到已储存的layout布局");
     local_layout.value = layout.value;
   }
 };

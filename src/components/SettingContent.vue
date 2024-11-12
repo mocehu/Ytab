@@ -23,7 +23,6 @@
       <div
         :style="{
           padding: '24px',
-          background: '#fff',
           minHeight: props.isModelOrDrawer === 'drawer' ? '100%' : '26rem',
           maxHeight: props.isModelOrDrawer === 'drawer' ? '100%' : '53vh',
           overflow: 'auto',

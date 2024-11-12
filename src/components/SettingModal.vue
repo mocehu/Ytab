@@ -40,7 +40,6 @@
       v-model:open="open"
       @ok="handleOk"
       width="800px"
-      :closable="false"
     >
       <template #footer> </template>
       <a-typography-title :level="3">设置</a-typography-title>

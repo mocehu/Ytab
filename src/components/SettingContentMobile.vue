@@ -20,11 +20,10 @@
     <div
       :style="{
         padding: '24px',
-        background: '#fff',
         overflow: 'auto',
       }"
     >
-      <component :is="currentComponent" />
+      <component :is="currentComponent" isShowTitle="props.isShow" />
     </div>
   </a-drawer>
 </template>
