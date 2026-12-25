@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice">
+  <title>云港晴空</title>
+  <defs>
+    <linearGradient id="harbor-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a9be0"/>
+      <stop offset=".38" stop-color="#8bc9f4"/>
+      <stop offset=".67" stop-color="#c8e7fb"/>
+      <stop offset=".83" stop-color="#ffe3cc"/>
+      <stop offset="1" stop-color="#fff2dd"/>
+    </linearGradient>
+    <linearGradient id="harbor-sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd1e3"/>
+      <stop offset=".55" stop-color="#3a9bc4"/>
+      <stop offset="1" stop-color="#125081"/>
+    </linearGradient>
+    <radialGradient id="harbor-glow" cx=".77" cy=".24" r=".4">
+      <stop offset="0" stop-color="#fff9df" stop-opacity=".95"/>
+      <stop offset=".42" stop-color="#fff0c6" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#ffe1c1" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="harbor-blur" x="-30%" y="-100%" width="160%" height="300%">
+      <feGaussianBlur stdDeviation="20"/>
+    </filter>
+    <filter id="harbor-soft" x="-30%" y="-100%" width="160%" height="300%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <g id="cloud-shape">
+      <ellipse cx="0" cy="24" rx="164" ry="46"/>
+      <circle cx="-102" cy="4" r="54"/>
+      <circle cx="-38" cy="-38" r="74"/>
+      <circle cx="48" cy="-22" r="62"/>
+      <circle cx="116" cy="12" r="48"/>
+    </g>
+  </defs>
+  <rect width="1920" height="1200" fill="url(#harbor-sky)"/>
+  <rect width="1920" height="1200" fill="url(#harbor-glow)"/>
+  <circle cx="1478" cy="286" r="118" fill="#fff5d6" opacity=".3" filter="url(#harbor-blur)"/>
+  <circle cx="1478" cy="286" r="72" fill="#fff8df" opacity=".92"/>
+  <g filter="url(#harbor-soft)" opacity=".45">
+    <use href="#cloud-shape" transform="translate(354 312) scale(1.26)" fill="#ffe8da"/>
+    <use href="#cloud-shape" transform="translate(972 246) scale(.62)" fill="#fff7ee"/>
+    <use href="#cloud-shape" transform="translate(1740 422) scale(1.12)" fill="#ffe3d3"/>
+  </g>
+  <g>
+    <use href="#cloud-shape" transform="translate(422 342) scale(.92)" fill="#fff8ef" opacity=".9"/>
+    <use href="#cloud-shape" transform="translate(222 608) scale(.56)" fill="#ffffff" opacity=".68"/>
+    <use href="#cloud-shape" transform="translate(1050 466) scale(.58)" fill="#ffffff" opacity=".62"/>
+    <use href="#cloud-shape" transform="translate(1742 456) scale(.84)" fill="#fff5eb" opacity=".82"/>
+    <use href="#cloud-shape" transform="translate(1412 678) scale(.42)" fill="#ffffff" opacity=".58"/>
+    <use href="#cloud-shape" transform="translate(744 144) scale(.39)" fill="#ffffff" opacity=".55"/>
+  </g>
+  <g fill="none" stroke="#255274" stroke-width="3.2" stroke-linecap="round" opacity=".5">
+    <path d="M846 394 Q 866 375 885 394 Q 904 373 925 392"/>
+    <path d="M964 332 Q 978 318 992 332 Q 1006 318 1021 332"/>
+    <path d="M1212 416 Q 1228 402 1244 416 Q 1260 400 1278 416"/>
+  </g>
+  <path d="M0 794 Q 160 760 310 786 T 650 777 T 1010 792 T 1330 782 T 1650 792 T 1920 776 L1920 850 0 850Z" fill="#5aa7ba" opacity=".55"/>
+  <path d="M0 822 Q 186 790 404 812 T 846 808 T 1266 818 T 1630 806 T 1920 814 L1920 1200 0 1200Z" fill="url(#harbor-sea)"/>
+  <g fill="#d7f6ff">
+    <rect x="918" y="842" width="132" height="4" rx="2" opacity=".46"/>
+    <rect x="1246" y="858" width="64" height="3" rx="1.5" opacity=".38"/>
+    <rect x="1372" y="892" width="188" height="4" rx="2" opacity=".34"/>
+    <rect x="670" y="890" width="90" height="3" rx="1.5" opacity=".32"/>
+    <rect x="1090" y="928" width="240" height="4" rx="2" opacity=".25"/>
+    <rect x="1404" y="950" width="126" height="4" rx="2" opacity=".28"/>
+    <rect x="470" y="964" width="190" height="4" rx="2" opacity=".18"/>
+    <rect x="958" y="1012" width="226" height="5" rx="2.5" opacity=".16"/>
+    <rect x="1328" y="1034" width="118" height="4" rx="2" opacity=".15"/>
+  </g>
+  <g fill="#0d3b68" opacity=".82">
+    <path d="M0 1032 Q 144 988 306 1002 Q 436 1014 540 1080 L 0 1200Z"/>
+    <path d="M1920 1056 Q 1810 1018 1686 1040 Q 1590 1058 1516 1100 L1920 1200Z"/>
+  </g>
+  <path d="M0 1110 Q 210 1058 408 1106 T 780 1112 L 760 1200 0 1200Z" fill="#e9cba7" opacity=".94"/>
+  <path d="M1920 1108 Q 1794 1064 1650 1084 T 1430 1120 L1430 1200 1920 1200Z" fill="#e8c9a0" opacity=".92"/>
+  <g fill="none" stroke="#fff8e7" stroke-width="4" stroke-linecap="round" opacity=".6">
+    <path d="M76 1118 Q 260 1082 422 1122"/>
+    <path d="M1520 1128 Q 1670 1094 1828 1122"/>
+  </g>
+</svg>
+

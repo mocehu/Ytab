@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice">
+  <title>极光夜空</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#050c22"/>
+      <stop offset=".48" stop-color="#09284a"/>
+      <stop offset="1" stop-color="#15556b"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".62" cy=".28" r=".6">
+      <stop offset="0" stop-color="#45d8bd" stop-opacity=".26"/>
+      <stop offset=".55" stop-color="#267c9d" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#0a1c3d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ribbon-a" gradientUnits="userSpaceOnUse" x1="80" y1="0" x2="1880" y2="0">
+      <stop offset="0" stop-color="#52e6b1" stop-opacity="0"/>
+      <stop offset=".2" stop-color="#43e4a0" stop-opacity=".72"/>
+      <stop offset=".46" stop-color="#5df2d0" stop-opacity=".92"/>
+      <stop offset=".68" stop-color="#786df1" stop-opacity=".78"/>
+      <stop offset=".88" stop-color="#f087d0" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#f087d0" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ribbon-b" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="1900" y2="0">
+      <stop offset="0" stop-color="#4c7df2" stop-opacity="0"/>
+      <stop offset=".28" stop-color="#4ad4f5" stop-opacity=".46"/>
+      <stop offset=".58" stop-color="#5693ff" stop-opacity=".63"/>
+      <stop offset=".82" stop-color="#ca80ff" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#ca80ff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="aurora-blur" x="-20%" y="-80%" width="140%" height="260%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <filter id="aurora-soft" x="-20%" y="-80%" width="140%" height="260%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <filter id="moon-glow" x="-200%" y="-200%" width="500%" height="500%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1200" fill="url(#sky)"/>
+  <rect width="1920" height="1200" fill="url(#halo)"/>
+  <g fill="#d9efff">
+    <circle cx="142" cy="128" r="2.2" opacity=".8"/>
+    <circle cx="312" cy="224" r="1.5" opacity=".55"/>
+    <circle cx="467" cy="115" r="2.4" opacity=".85"/>
+    <circle cx="648" cy="193" r="1.4" opacity=".5"/>
+    <circle cx="903" cy="94" r="2.1" opacity=".7"/>
+    <circle cx="1110" cy="164" r="1.5" opacity=".55"/>
+    <circle cx="1316" cy="92" r="2.4" opacity=".8"/>
+    <circle cx="1545" cy="210" r="1.8" opacity=".6"/>
+    <circle cx="1788" cy="113" r="2.2" opacity=".75"/>
+    <circle cx="1830" cy="318" r="1.4" opacity=".5"/>
+    <circle cx="232" cy="382" r="1.6" opacity=".45"/>
+    <circle cx="697" cy="348" r="1.5" opacity=".4"/>
+    <circle cx="1008" cy="285" r="1.7" opacity=".5"/>
+    <circle cx="1205" cy="404" r="1.2" opacity=".45"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path d="M-120 520 C 180 190 440 570 720 370 S 1180 100 1500 270 S 1840 400 2040 220" stroke="url(#ribbon-a)" stroke-width="150" opacity=".62" filter="url(#aurora-blur)"/>
+    <path d="M-80 360 C 240 110 470 410 760 235 S 1240 40 1600 190 S 1910 342 2040 180" stroke="url(#ribbon-b)" stroke-width="76" opacity=".68" filter="url(#aurora-blur)"/>
+    <path d="M-120 520 C 180 190 440 570 720 370 S 1180 100 1500 270 S 1840 400 2040 220" stroke="url(#ribbon-a)" stroke-width="22" opacity=".5" filter="url(#aurora-soft)"/>
+    <path d="M160 648 C 430 470 640 600 900 478 S 1350 350 1680 434" stroke="url(#ribbon-a)" stroke-width="18" opacity=".2" filter="url(#aurora-soft)"/>
+  </g>
+  <circle cx="1602" cy="163" r="44" fill="#d6f4ff" opacity=".2" filter="url(#moon-glow)"/>
+  <circle cx="1602" cy="163" r="26" fill="#e6f8ff" opacity=".92"/>
+  <circle cx="1612" cy="156" r="26" fill="#09284a" opacity=".28"/>
+  <path d="M0 942 L150 858 292 910 480 780 630 878 824 716 968 856 1114 804 1300 888 1478 760 1642 872 1790 790 1920 850 L1920 1200 0 1200Z" fill="#081c30"/>
+  <path d="M0 1008 L220 904 386 968 598 842 780 956 942 894 1138 994 1352 876 1534 958 1716 860 1920 948 L1920 1200 0 1200Z" fill="#040f1c"/>
+  <path d="M0 1092 C 300 1068 520 1124 760 1098 S 1260 1050 1500 1090 S 1820 1128 1920 1104 L1920 1200 0 1200Z" fill="#020914"/>
+  <path d="M212 1014 L262 888 288 936 326 824 366 976 398 942 444 1020Z" fill="#020b15"/>
+  <path d="M1452 1020 L1498 912 1528 960 1572 850 1614 984 1644 948 1692 1034Z" fill="#020b15" opacity=".92"/>
+</svg>
+

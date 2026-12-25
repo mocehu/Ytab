@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice">
+  <title>冰川蓝调</title>
+  <defs>
+    <linearGradient id="glacier-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d2a52"/>
+      <stop offset=".36" stop-color="#2b6393"/>
+      <stop offset=".68" stop-color="#78b6d3"/>
+      <stop offset=".92" stop-color="#d1edf3"/>
+      <stop offset="1" stop-color="#e5f6f4"/>
+    </linearGradient>
+    <linearGradient id="glacier-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4aaab9"/>
+      <stop offset=".38" stop-color="#237c9c"/>
+      <stop offset="1" stop-color="#072a48"/>
+    </linearGradient>
+    <linearGradient id="glacier-mountain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#407da4"/>
+      <stop offset="1" stop-color="#1a496d"/>
+    </linearGradient>
+    <linearGradient id="ice-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5feff"/>
+      <stop offset=".55" stop-color="#c4eff6"/>
+      <stop offset="1" stop-color="#72c9dd"/>
+    </linearGradient>
+    <linearGradient id="ice-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7acfe0"/>
+      <stop offset="1" stop-color="#2a8dad"/>
+    </linearGradient>
+    <linearGradient id="ice-reflection" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b6edf5" stop-opacity=".56"/>
+      <stop offset="1" stop-color="#b6edf5" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glacier-soft" x="-40%" y="-300%" width="180%" height="700%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1200" fill="url(#glacier-sky)"/>
+  <g fill="#e7f9ff">
+    <circle cx="160" cy="112" r="1.9" opacity=".54"/>
+    <circle cx="382" cy="72" r="1.3" opacity=".45"/>
+    <circle cx="664" cy="128" r="1.8" opacity=".48"/>
+    <circle cx="920" cy="76" r="1.4" opacity=".4"/>
+    <circle cx="1228" cy="118" r="1.6" opacity=".43"/>
+    <circle cx="1654" cy="82" r="1.8" opacity=".52"/>
+  </g>
+  <g opacity=".4" filter="url(#glacier-soft)" fill="#eefcff">
+    <ellipse cx="620" cy="482" rx="560" ry="27"/>
+    <ellipse cx="1380" cy="556" rx="500" ry="23"/>
+  </g>
+  <circle cx="1624" cy="288" r="155" fill="#e6fbff" opacity=".13" filter="url(#glacier-soft)"/>
+  <circle cx="1624" cy="288" r="78" fill="#e8fbfb" opacity=".78"/>
+  <path d="M0 716 L166 654 276 686 462 518 590 638 696 592 884 438 1020 614 1152 540 1280 480 1430 618 1560 566 1694 638 1814 586 1920 646 L1920 830 0 830Z" fill="url(#glacier-mountain)" opacity=".86"/>
+  <g fill="#d5f1f8" opacity=".88">
+    <path d="M462 518 L530 588 492 576 472 612 438 578 408 596Z"/>
+    <path d="M884 438 L968 536 920 518 888 570 848 526 812 540Z"/>
+    <path d="M1280 480 L1346 548 1310 538 1290 580 1256 542Z"/>
+    <path d="M1560 566 L1610 612 1580 606 1568 638 1542 606Z"/>
+  </g>
+  <ellipse cx="480" cy="744" rx="650" ry="27" fill="#e1f7fa" opacity=".44" filter="url(#glacier-soft)"/>
+  <rect y="752" width="1920" height="448" fill="url(#glacier-water)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M0 763 Q 290 750 580 764 T 1190 762 T 1920 760" stroke="#caeef4" stroke-width="3" opacity=".44"/>
+    <path d="M120 791 Q 430 779 780 794 T 1510 790" stroke="#a3dce9" stroke-width="2" opacity=".26"/>
+    <path d="M860 812 Q 1090 804 1300 814 T 1780 812" stroke="#c1ecf5" stroke-width="2" opacity=".24"/>
+    <path d="M98 842 Q 360 830 610 842" stroke="#b7e8f2" stroke-width="2" opacity=".2"/>
+    <path d="M1260 866 Q 1460 856 1680 868" stroke="#9cd9e8" stroke-width="2.4" opacity=".22"/>
+    <path d="M268 906 Q 476 894 690 908" stroke="#87cbda" stroke-width="2" opacity=".16"/>
+    <path d="M930 944 Q 1130 932 1342 946" stroke="#87cbda" stroke-width="2" opacity=".14"/>
+    <path d="M160 1020 Q 330 1008 510 1022" stroke="#6bb3c9" stroke-width="2" opacity=".17"/>
+    <path d="M1170 1092 Q 1390 1080 1570 1094" stroke="#6bb3c9" stroke-width="2" opacity=".15"/>
+  </g>
+  <path d="M250 1200 L256 1012 350 996 420 866 466 782 506 740 566 766 620 798 696 844 752 996 852 1042 920 1200Z" fill="url(#ice-reflection)" opacity=".65"/>
+  <g>
+    <path d="M186 1084 L246 914 328 834 416 688 476 758 562 826 638 880 724 1000 790 1084Z" fill="url(#ice-light)"/>
+    <path d="M416 688 L442 820 518 936 476 1084 328 1084 374 912 384 808Z" fill="#e8fbfe" opacity=".8"/>
+    <path d="M476 758 L562 826 638 880 724 1000 790 1084 656 1084 588 954 508 874Z" fill="url(#ice-shade)" opacity=".78"/>
+    <path d="M186 1084 L246 914 328 834 328 924 298 1084Z" fill="#6bc1d7" opacity=".62"/>
+    <path d="M476 758 L442 820 518 936 588 954 508 874Z" fill="#9be1ec" opacity=".72"/>
+    <path d="M384 808 L374 912 442 820Z" fill="#ffffff" opacity=".5"/>
+    <path d="M638 880 L690 954 724 1000 790 1084 750 1084 670 974Z" fill="#368fac" opacity=".55"/>
+  </g>
+  <path d="M186 1084 L246 914 328 834 416 688 476 758 562 826 638 880 724 1000 790 1084Z" fill="none" stroke="#e8fcff" stroke-width="3" opacity=".32"/>
+  <g>
+    <path d="M1512 1068 L1570 934 1634 896 1700 814 1752 902 1824 924 1900 1068Z" fill="url(#ice-light)" opacity=".92"/>
+    <path d="M1700 814 L1682 920 1746 1000 1710 1068 1600 1068 1640 948Z" fill="#6ac4da" opacity=".62"/>
+    <path d="M1700 814 L1752 902 1824 924 1900 1068 1788 1068 1760 946Z" fill="#a9e7ef" opacity=".6"/>
+    <path d="M1512 1068 L1570 934 1634 896 1640 948 1600 1068Z" fill="#58b6d1" opacity=".42"/>
+  </g>
+  <g fill="#d2f2f8">
+    <path d="M852 1008 L916 978 970 992 1028 1008 1004 1024 868 1024Z" opacity=".86"/>
+    <path d="M1196 1086 L1230 1070 1276 1078 1310 1086 1298 1096 1210 1096Z" opacity=".62"/>
+    <path d="M1088 898 L1116 888 1142 891 1164 898 1154 906 1098 906Z" opacity=".5"/>
+  </g>
+  <g fill="none" stroke="#c9eff6" opacity=".2">
+    <ellipse cx="488" cy="1112" rx="310" ry="17" stroke-width="3"/>
+    <ellipse cx="1714" cy="1094" rx="190" ry="12" stroke-width="2.5"/>
+  </g>
+</svg>
+

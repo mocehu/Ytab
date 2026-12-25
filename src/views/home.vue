@@ -1,0 +1,2124 @@
+<template>
+  <div
+    class="home-page"
+    :class="{ 'has-photo': Boolean(theme.backgroundImage), 'settings-open': settingsOpen, 'hide-labels': !theme.showLabels && !desktop.editMode }"
+    @contextmenu="openDesktopContextMenu"
+  >
+    <div v-if="theme.backgroundImage" :key="theme.wallpaperKey" class="wallpaper-layer" aria-hidden="true">
+      <img class="wallpaper-image" :src="theme.backgroundImage" alt="" draggable="false" />
+    </div>
+
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="brand">
+          <img class="brand-mark" :src="brandIcon" alt="" />
+          <h1 v-if="displayTitle" class="brand-name glass-copy" :title="displayTitle">{{ displayTitle }}</h1>
+        </div>
+
+        <nav class="top-actions" aria-label="起始页操作">
+          <button
+            type="button"
+            class="icon-button"
+            :title="`搜索书签（${modifierLabel} + K）`"
+            :aria-label="`搜索书签（${modifierLabel} + K）`"
+            @click="searchOpen = true"
+          >
+            <SearchOutlined />
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            title="设置"
+            aria-label="打开设置"
+            @click="settingsOpen = true"
+          >
+            <SettingOutlined />
+          </button>
+          <button
+            type="button"
+            class="icon-button theme-button"
+            :title="theme.isDark ? '切换到浅色模式' : '切换到深色模式'"
+            :aria-label="theme.isDark ? '切换到浅色模式' : '切换到深色模式'"
+            @click="theme.toggleMode()"
+          >
+            <ThemeIcon :name="theme.isDark ? 'sun' : 'moon'" />
+          </button>
+        </nav>
+      </header>
+
+      <main class="desktop-main">
+        <section class="hero" aria-label="本地时间">
+          <Clock />
+        </section>
+        <WebSearch class="hero-search" />
+
+        <section class="widget-section" aria-label="桌面">
+          <div v-if="desktop.widgetItems.length" class="section-heading">
+            <div class="heading-main">
+              <span class="heading-caption glass-copy">{{ headingCaption }}</span>
+            </div>
+            <div class="heading-actions">
+              <a-popover
+                v-model:open="newFolderOpen"
+                trigger="click"
+                placement="bottomRight"
+                :overlay-inner-style="{ padding: '12px' }"
+              >
+                <template #content>
+                  <form class="folder-create" @submit.prevent="createFolder">
+                    <a-input
+                      v-model:value="newFolderName"
+                      class="folder-create-input"
+                      placeholder="文件夹名称"
+                      :maxlength="20"
+                      allow-clear
+                      @keydown.esc="newFolderOpen = false"
+                    />
+                    <button
+                      type="submit"
+                      class="folder-create-submit"
+                      :disabled="!newFolderName.trim()"
+                    >
+                      创建
+                    </button>
+                  </form>
+                </template>
+                <button type="button" class="manage-button">
+                  <FolderAddOutlined />
+                  <span>新建文件夹</span>
+                </button>
+              </a-popover>
+              <button
+                type="button"
+                class="manage-button"
+                :class="{ 'is-active': desktop.editMode }"
+                :aria-pressed="desktop.editMode"
+                @click="handleToggleEdit"
+              >
+                <CheckOutlined v-if="desktop.editMode" />
+                <HolderOutlined v-else />
+                <span>{{ desktop.editMode ? '完成整理' : '整理桌面' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div v-if="desktop.editMode && desktop.bookmarkItems.length" class="selection-bar">
+            <span role="status">已选 {{ selectedBookmarks.length }} 个书签</span>
+            <button type="button" class="quiet-button" @click="toggleAll">
+              {{ selectedBookmarks.length === desktop.bookmarkItems.length ? '取消全选' : '全选' }}
+            </button>
+            <button type="button" class="secondary-button" :disabled="!selectedBookmarks.length" @click="openMergeFolder(selectedBookmarks)">归入新文件夹</button>
+            <button type="button" class="quiet-button delete-selection" :disabled="!selectedBookmarks.length" @click="deleteSelection">删除</button>
+          </div>
+          <div
+            v-if="desktop.widgetItems.length"
+            class="widget-stage-wrap"
+            :class="{ 'is-arranging': Boolean(desktop.dragItemId) }"
+          >
+            <div
+              :key="widgetStageKey"
+              v-draggable="stageDrag"
+              class="widget-stage"
+              :style="stageStyle"
+              aria-label="桌面书签网格"
+            >
+              <template v-for="(item, index) in desktop.items" :key="item.id">
+                <FolderWidget
+                  v-if="item.type === 'folder'"
+                  :widget="item"
+                  :index="index"
+                  @add="handleWidgetAdd"
+                  @open-folder="handleOpenFolder"
+                  @edit="handleSearchEdit"
+                />
+                <BookmarkTile
+                  v-else-if="item.type === 'bookmark'"
+                  :widget="item"
+                  :index="index"
+                  :selected="selectedIds.has(item.urlId)"
+                  @select="toggleSelection"
+                  @edit="handleSearchEdit"
+                />
+                <AddBookmarkTile
+                  v-else-if="item.type === 'add'"
+                  :index="index"
+                  @add="openAddBookmark"
+                />
+              </template>
+            </div>
+          </div>
+
+          <section
+            v-if="!desktop.widgetItems.length"
+            class="empty-desktop"
+            aria-labelledby="empty-desktop-title"
+          >
+              <div class="empty-visual" aria-hidden="true">
+                <span class="empty-tile et-1"></span>
+                <span class="empty-tile et-2"></span>
+                <span class="empty-tile et-3"></span>
+                <span class="empty-glyph"><FolderAddOutlined /></span>
+              </div>
+              <h2 id="empty-desktop-title">{{ desktop.hiddenGroups.length ? '文件夹已隐藏' : '添加第一个书签' }}</h2>
+              <p class="empty-copy">
+                {{
+                  desktop.hiddenGroups.length
+                    ? '从下方恢复文件夹，或添加新的书签。'
+                    : '把常用网站放在桌面，或用文件夹分类。'
+                }}
+              </p>
+              <div class="empty-actions">
+                <button type="button" class="primary-button" @click="openAddBookmark">
+                  <PlusOutlined />
+                  <span>添加书签</span>
+                </button>
+                <a-popover
+                  v-model:open="newFolderOpen"
+                  trigger="click"
+                  placement="bottom"
+                  :overlay-inner-style="{ padding: '12px' }"
+                >
+                  <template #content>
+                    <form class="folder-create" @submit.prevent="createFolder">
+                      <a-input
+                        v-model:value="newFolderName"
+                        class="folder-create-input"
+                        placeholder="文件夹名称"
+                        :maxlength="20"
+                        allow-clear
+                        @keydown.esc="newFolderOpen = false"
+                      />
+                      <button
+                        type="submit"
+                        class="folder-create-submit"
+                        :disabled="!newFolderName.trim()"
+                      >
+                        创建
+                      </button>
+                    </form>
+                  </template>
+                  <button type="button" class="secondary-button">
+                    <FolderAddOutlined />
+                    <span>新建文件夹</span>
+                  </button>
+                </a-popover>
+                <button
+                  v-if="desktop.hiddenGroups.length"
+                  type="button"
+                  class="quiet-button"
+                  @click="restoreGroup(desktop.hiddenGroups[0])"
+                >
+                  <EyeOutlined />
+                  <span>恢复一个文件夹</span>
+                </button>
+              </div>
+          </section>
+
+          <div v-if="desktop.hiddenGroups.length" class="hidden-tray">
+            <div class="hidden-tray-label">
+              <EyeInvisibleOutlined />
+              <span>已收起的文件夹</span>
+              <small>{{ desktop.hiddenGroups.length }}</small>
+            </div>
+            <div class="hidden-list">
+              <button
+                v-for="group in desktop.hiddenGroups"
+                :key="group.id"
+                type="button"
+                class="hidden-chip"
+                :title="`点击将「${group.name}」重新显示到桌面`"
+                :aria-label="`将文件夹 ${group.name} 重新显示到桌面`"
+                @click="restoreGroup(group)"
+              >
+                <span class="hidden-chip-plus" aria-hidden="true"><PlusOutlined /></span>
+                <span class="hidden-chip-name">{{ group.name }}</span>
+                <small>{{ countForGroup(group.id) }}</small>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="page-footer">
+        <div v-if="theme.footer" class="footer-copy glass-copy">
+          <span>{{ theme.footer }}</span>
+        </div>
+        <div class="footer-meta">
+          <span class="footer-shortcut glass-copy">
+            <kbd class="kbd">{{ modifierLabel }}</kbd>
+            <kbd class="kbd">K</kbd>
+            <span>搜索书签</span>
+          </span>
+          <span class="footer-sep" aria-hidden="true"></span>
+          <span class="glass-copy">Y-Tab v2.0</span>
+        </div>
+      </footer>
+    </div>
+
+    <Transition name="desktop-menu-pop">
+      <div
+        v-if="desktopMenu"
+        ref="desktopMenuRef"
+        class="desktop-context-menu"
+        :style="{ left: `${desktopMenu.left}px`, top: `${desktopMenu.top}px` }"
+        role="menu"
+        aria-label="桌面设置"
+        @contextmenu.prevent
+        @keydown="onDesktopMenuKeydown"
+      >
+        <div class="desktop-menu-caption">桌面</div>
+        <button type="button" role="menuitem" class="desktop-menu-item" @click="handleDesktopMenuAction('add')">
+          <PlusOutlined />
+          <span>添加书签</span>
+        </button>
+        <button type="button" role="menuitem" class="desktop-menu-item" @click="handleDesktopMenuAction('folder')">
+          <FolderAddOutlined />
+          <span>新建文件夹</span>
+        </button>
+        <button type="button" role="menuitem" class="desktop-menu-item" @click="handleDesktopMenuAction('edit')">
+          <CheckOutlined v-if="desktop.editMode" />
+          <HolderOutlined v-else />
+          <span>{{ desktop.editMode ? '完成整理' : '整理桌面' }}</span>
+        </button>
+        <button type="button" role="menuitem" class="desktop-menu-item" @click="handleDesktopMenuAction('wallpaper')">
+          <SyncOutlined />
+          <span>随机换一张壁纸</span>
+        </button>
+        <div class="desktop-menu-divider"></div>
+        <div class="desktop-menu-range-label">
+          <span>平滑圆角</span>
+          <output>{{ theme.radius }} px</output>
+        </div>
+        <input
+          class="desktop-menu-range"
+          type="range"
+          :min="UI_RADIUS_MIN"
+          :max="UI_RADIUS_MAX"
+          step="1"
+          :value="theme.radius"
+          aria-label="桌面菜单：圆角大小"
+          @input="theme.setRadius(Number($event.target.value))"
+        />
+        <div class="desktop-menu-range-label">
+          <span>毛玻璃模糊</span>
+          <output>{{ theme.blur }} px</output>
+        </div>
+        <input
+          class="desktop-menu-range"
+          type="range"
+          min="0"
+          max="44"
+          step="1"
+          :value="theme.blur"
+          aria-label="桌面菜单：模糊强度"
+          @input="theme.setBlur(Number($event.target.value))"
+        />
+        <div class="desktop-menu-divider"></div>
+        <button type="button" role="menuitem" class="desktop-menu-item" @click="handleDesktopMenuAction('appearance')">
+          <SettingOutlined />
+          <span>打开外观设置…</span>
+        </button>
+        <button type="button" role="menuitem" class="desktop-menu-item is-danger" @click="handleDesktopMenuAction('reset')">
+          <ThunderboltOutlined />
+          <span>恢复默认布局</span>
+        </button>
+      </div>
+    </Transition>
+
+    <SearchUrl v-model:open="searchOpen" @edit="handleSearchEdit" />
+    <FolderModal
+      v-model:open="folderOpen"
+      :group-id="activeFolderGroupId"
+      @add="handleFolderAdd"
+      @edit="handleFolderEdit"
+      @changed="handleFolderChanged"
+    />
+    <BookmarkEditor
+      v-model:open="editorOpen"
+      :bookmark="editorBookmark"
+      :target-group-id="editorTargetGroupId"
+      @saved="handleBookmarkSaved"
+    />
+    <a-modal
+      v-model:open="mergeFolderOpen"
+      :width="440"
+      centered
+      :footer="null"
+      wrap-class-name="ytab-modal merge-folder-modal"
+      title="新建文件夹"
+      @cancel="closeMergeFolder"
+    >
+      <form v-if="mergeFolderContext" class="merge-folder-form" @submit.prevent="confirmMergeFolder">
+        <div class="merge-folder-preview">
+          <span class="merge-folder-icon"><FolderAddOutlined /></span>
+          <div class="merge-folder-copy">
+            <strong>将 {{ mergeFolderContext.ids.length }} 个书签放入文件夹</strong>
+            <p>{{ mergeFolderContext.summary }}</p>
+          </div>
+        </div>
+        <label class="merge-folder-label" for="merge-folder-name">文件夹名称</label>
+        <a-input
+          id="merge-folder-name"
+          ref="mergeFolderInputRef"
+          v-model:value="newFolderName"
+          size="large"
+          :maxlength="40"
+          placeholder="给新文件夹起个名字"
+          allow-clear
+          @keydown.esc.stop.prevent="closeMergeFolder"
+        />
+        <p class="merge-folder-tip">创建后可以在文件夹中拖动书签调整顺序。</p>
+        <div class="merge-folder-actions">
+          <button type="button" class="merge-folder-cancel" :disabled="mergeFolderBusy" @click="closeMergeFolder">取消</button>
+          <button type="submit" class="merge-folder-confirm" :disabled="!newFolderName.trim() || mergeFolderBusy">
+            {{ mergeFolderBusy ? '正在创建…' : '创建文件夹' }}
+          </button>
+        </div>
+      </form>
+    </a-modal>
+    <SettingsModal v-model:open="settingsOpen" />
+  </div>
+</template>
+
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { Modal, message } from 'ant-design-vue';
+import { vDraggable } from 'vue-draggable-plus';
+import {
+  CheckOutlined,
+  EyeInvisibleOutlined,
+  EyeOutlined,
+  FolderAddOutlined,
+  HolderOutlined,
+  PlusOutlined,
+  SearchOutlined,
+  SettingOutlined,
+  SyncOutlined,
+  ThunderboltOutlined,
+} from '@ant-design/icons-vue';
+import BookmarkEditor from '@/components/BookmarkEditor.vue';
+import BookmarkTile from '@/components/BookmarkTile.vue';
+import AddBookmarkTile from '@/components/AddBookmarkTile.vue';
+import Clock from '@/components/Clock.vue';
+import FolderWidget from '@/components/FolderWidget.vue';
+import FolderModal from '@/components/FolderModal.vue';
+import SearchUrl from '@/components/SearchUrl.vue';
+import SettingsModal from '@/components/SettingsModal.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
+import WebSearch from '@/components/WebSearch.vue';
+import useDataStore from '@/stores/modules/data';
+import useDesktopStore from '@/stores/modules/desktop';
+import useGridStore from '@/stores/modules/grid';
+import useThemeStore, { UI_RADIUS_MAX, UI_RADIUS_MIN } from '@/stores/modules/theme';
+
+const data = useDataStore();
+const desktop = useDesktopStore();
+const grid = useGridStore();
+const theme = useThemeStore();
+
+const searchOpen = ref(false);
+const settingsOpen = ref(false);
+const folderOpen = ref(false);
+const activeFolderGroupId = ref(null);
+const editorOpen = ref(false);
+const editorBookmark = ref(null);
+const editorTargetGroupId = ref(null);
+const newFolderOpen = ref(false);
+const newFolderName = ref('');
+const mergeFolderOpen = ref(false);
+const mergeFolderContext = ref(null);
+const mergeFolderBusy = ref(false);
+const mergeFolderInputRef = ref(null);
+const desktopMenu = ref(null);
+const desktopMenuRef = ref(null);
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+const modifierLabel = isMac ? '⌘' : 'Ctrl';
+
+const brandIcon = import.meta.env.BASE_URL + 'icon.svg';
+const displayTitle = computed(() => theme.title.trim());
+
+
+const headingCaption = computed(
+  () => `${desktop.folderItems.length} 个文件夹 · ${desktop.bookmarkItems.length} 张卡片 · ${data.stats.bookmarks} 个书签`,
+);
+
+// 排序更新始终把添加书签收在队尾；拖动时它会被隐藏，不占位也不参与排序计算。
+const stageItems = computed({
+  get: () => desktop.items,
+  set: (next) => {
+    const entries = Array.isArray(next) ? next : [];
+    const cards = entries.filter((item) => item?.type !== 'add');
+    const addTiles = entries.filter((item) => item?.type === 'add');
+    desktop.items = [...cards, ...addTiles];
+  },
+});
+
+const stageStyle = computed(() => ({
+  '--grid-short': `${grid.metrics.short}px`,
+  '--grid-long': `${grid.metrics.long}px`,
+  '--grid-child': `${grid.metrics.child}px`,
+  '--grid-pad': `${grid.metrics.pad}px`,
+  '--grid-inner': `${grid.metrics.inner}px`,
+  '--grid-outer': `${grid.metrics.outer}px`,
+}));
+
+watch(
+  () => desktop.widgetItems.length,
+  (length) => {
+    if (length === 0 && desktop.editMode) desktop.setEditMode(false);
+  },
+);
+
+function countForGroup(groupId) {
+  return (data.urlsByGroup[Number(groupId)] || []).length;
+}
+
+function openEditor(bookmark = null, groupId = null) {
+  editorBookmark.value = bookmark || null;
+  editorTargetGroupId.value =
+    groupId !== null && data.groupById.has(Number(groupId)) ? Number(groupId) : null;
+  editorOpen.value = true;
+}
+
+function openAddBookmark(event) {
+  event?.preventDefault?.();
+  newFolderOpen.value = false;
+  desktop.setEditMode(false);
+  closeDesktopContextMenu();
+  openEditor(null, null);
+}
+
+function handleWidgetAdd(groupId) {
+  openEditor(null, Number(groupId));
+}
+
+function handleOpenFolder(groupId) {
+  activeFolderGroupId.value = Number(groupId);
+  folderOpen.value = true;
+}
+
+function handleFolderAdd(groupId) {
+  folderOpen.value = false;
+  nextTick(() => openEditor(null, Number(groupId)));
+}
+
+function handleFolderEdit(bookmark) {
+  folderOpen.value = false;
+  nextTick(() => openEditor(bookmark));
+}
+
+function handleFolderChanged() {
+  // FolderModal 已在删除后调用 desktop.syncWithData()，这里保留事件接线以便后续扩展。
+}
+
+function handleSearchEdit(bookmark) {
+  nextTick(() => openEditor(bookmark));
+}
+
+async function handleBookmarkSaved({ bookmark, isNew }) {
+  try {
+    await desktop.syncWithData();
+    if (isNew && bookmark?.group_id != null) await desktop.ensureFolder(bookmark.group_id);
+  } catch (error) {
+    console.error('同步桌面失败：', error);
+    message.error('书签已保存，但桌面同步失败，请刷新后查看');
+  }
+  editorBookmark.value = null;
+}
+
+async function restoreGroup(group) {
+  try {
+    await desktop.ensureFolder(group.id);
+    message.success(`已将「${group.name}」放回桌面`);
+  } catch (error) {
+    message.error(error?.message || '恢复文件夹失败');
+  }
+}
+
+const selectedIds = ref(new Set());
+const selectedBookmarks = computed(() => {
+  const byId = new Map(data.looseBookmarks.map((bookmark) => [bookmark.id, bookmark]));
+  return desktop.bookmarkItems.filter((item) => selectedIds.value.has(item.urlId))
+    .map((item) => byId.get(item.urlId)).filter(Boolean);
+});
+
+watch(() => desktop.editMode, () => selectedIds.value.clear());
+watch(() => desktop.bookmarkItems, (items) => {
+  const visible = new Set(items.map((item) => item.urlId));
+  for (const id of selectedIds.value) if (!visible.has(id)) selectedIds.value.delete(id);
+});
+
+function toggleSelection(id) {
+  if (selectedIds.value.has(id)) selectedIds.value.delete(id);
+  else selectedIds.value.add(id);
+}
+
+function toggleAll() {
+  selectedIds.value = selectedBookmarks.value.length === desktop.bookmarkItems.length
+    ? new Set() : new Set(desktop.bookmarkItems.map((item) => item.urlId));
+}
+
+function deleteSelection() {
+  const ids = selectedBookmarks.value.map((bookmark) => bookmark.id);
+  if (!ids.length) return;
+  Modal.confirm({
+    title: '删除选中的 ' + ids.length + ' 个书签？',
+    content: '删除后无法恢复。文件夹中的书签不会被删除。',
+    okText: '删除',
+    okType: 'danger',
+    cancelText: '取消',
+    async onOk() {
+      try {
+        await data.updateDesktopBookmarks(ids, 'delete');
+        await desktop.syncWithData();
+        selectedIds.value.clear();
+        message.success('已删除 ' + ids.length + ' 个书签');
+      } catch (error) {
+        message.error(error.message || '删除失败');
+      }
+    },
+  });
+}
+
+function handleToggleEdit() {
+  if (!desktop.widgetItems.length) return;
+  desktop.toggleEditMode();
+}
+
+async function createFolder() {
+  const name = newFolderName.value.trim();
+  if (!name) return;
+  try {
+    await desktop.addFolder(name);
+    newFolderName.value = '';
+    newFolderOpen.value = false;
+    message.success(`已在桌面新建文件夹「${name}」`);
+  } catch (error) {
+    message.error(error?.message || '创建文件夹失败');
+  }
+}
+
+let dragOriginId = null;
+let dragLastOverFolder = null;
+let dragLastOverBookmark = null;
+let dragLastPoint = null;
+let dragOrderBefore = null;
+let dragCancelled = false;
+let dragCancelNotice = false;
+const widgetStageKey = ref(0);
+const stageDrag = [stageItems, {
+  animation: 160,
+  handle: '.widget-drag-handle, .tile-link',
+  fallbackClass: 'ytab-drag-preview',
+  delayOnTouchOnly: true,
+  delay: 160,
+  ghostClass: 'widget-ghost',
+  chosenClass: 'widget-chosen',
+  forceFallback: true,
+  fallbackTolerance: 5,
+  fallbackOnBody: true,
+  invertSwap: true,
+  invertedSwapThreshold: 0.32,
+  onStart: handleDragStart,
+  onMove: handleDragMove,
+  onEnd: handleDragEnd,
+}];
+
+function dragPoint(event) {
+  const native = event?.originalEvent || event;
+  if (Number.isFinite(native?.clientX) && Number.isFinite(native?.clientY)) {
+    return { x: native.clientX, y: native.clientY };
+  }
+  const touch = native?.touches?.[0] || native?.changedTouches?.[0];
+  return touch ? { x: touch.clientX, y: touch.clientY } : null;
+}
+
+/**
+ * 用卡片的真实几何区域判断归属，而不是 elementFromPoint。
+ * 正在拖动的卡片会跟着指针移动、悬浮时还会轻微放大，用命中元素会把“自己”当成目标。
+ */
+function widgetUnderPoint(point) {
+  if (!point) return null;
+  const candidates = document.querySelectorAll('[data-widget-type]');
+  for (const widgetEl of candidates) {
+    const id = widgetEl.dataset.widgetId;
+    if (!id || id === dragOriginId) continue;
+    const item = desktop.findItem(id);
+    if (!item) continue;
+    const rect = widgetEl.getBoundingClientRect();
+    const isActive = desktop.dropTargetId === id;
+    const inset = item.type === 'bookmark'
+      ? Math.min(rect.width, rect.height) * (isActive ? 0.08 : 0.18)
+      : isActive ? -4 : 4;
+    if (
+      point.x >= rect.left + inset
+      && point.x <= rect.right - inset
+      && point.y >= rect.top + inset
+      && point.y <= rect.bottom - inset
+    ) {
+      return item;
+    }
+  }
+  return null;
+}
+
+function refreshDropTarget(point) {
+  if (!point || dragCancelled || !dragOriginId) return null;
+  const dragged = desktop.findItem(dragOriginId);
+  if (!dragged || dragged.type !== 'bookmark') {
+    dragLastOverFolder = null;
+    dragLastOverBookmark = null;
+    desktop.setDropTarget(null);
+    return null;
+  }
+  const target = widgetUnderPoint(point);
+  dragLastOverFolder = target?.type === 'folder' ? target.id : null;
+  dragLastOverBookmark = target?.type === 'bookmark' ? target.id : null;
+  desktop.setDropTarget(dragLastOverFolder || dragLastOverBookmark);
+  return target;
+}
+
+function onDragPointerMove(event) {
+  if (!dragOriginId) return;
+  const point = dragPoint(event);
+  if (!point) return;
+  dragLastPoint = point;
+  refreshDropTarget(point);
+}
+
+function onDragPointerUp(event) {
+  if (!dragOriginId) return;
+  const point = dragPoint(event);
+  if (point) {
+    dragLastPoint = point;
+    refreshDropTarget(point);
+  }
+  removeDragListeners();
+}
+
+function cancelDragWithPointer() {
+  dragCancelled = true;
+  dragLastOverFolder = null;
+  dragLastOverBookmark = null;
+  desktop.setDropTarget(null);
+}
+
+function onDragPointerCancel() {
+  cancelDragWithPointer();
+  removeDragListeners();
+}
+
+function onDragWindowBlur() {
+  // 窗口失焦时鼠标抬起事件可能收不到，不把最后一次悬停当成用户确认。
+  cancelDragWithPointer();
+}
+
+function onDragKeydown(event) {
+  if (event.key !== 'Escape' || !dragOriginId) return;
+  event.preventDefault();
+  event.stopPropagation();
+  cancelDragWithPointer();
+  dragCancelNotice = true;
+}
+
+function addDragListeners() {
+  window.addEventListener('pointermove', onDragPointerMove, true);
+  window.addEventListener('pointerup', onDragPointerUp, true);
+  window.addEventListener('pointercancel', onDragPointerCancel, true);
+  window.addEventListener('blur', onDragWindowBlur);
+  window.addEventListener('keydown', onDragKeydown, true);
+}
+
+function removeDragListeners() {
+  window.removeEventListener('pointermove', onDragPointerMove, true);
+  window.removeEventListener('pointerup', onDragPointerUp, true);
+  window.removeEventListener('pointercancel', onDragPointerCancel, true);
+  window.removeEventListener('blur', onDragWindowBlur);
+  window.removeEventListener('keydown', onDragKeydown, true);
+}
+
+function restoreDragOrder() {
+  if (!dragOrderBefore?.length) return;
+  const before = dragOrderBefore;
+  const current = new Map(desktop.items.map((item) => [item.id, item]));
+  const restored = before.map((id) => current.get(id)).filter(Boolean);
+  const remaining = desktop.items.filter((item) => !before.includes(item.id));
+  dragOrderBefore = null;
+  desktop.items.splice(0, desktop.items.length, ...restored, ...remaining);
+  // Sortable 会直接挪动真实 DOM。收纳 / 取消后 Vue 还要异步移除已收起
+  // 的书签，强制重建一次网格，避免虚拟节点与真实 DOM 顺序不一致留下残影。
+  widgetStageKey.value += 1;
+  nextTick(() => {
+    desktop.persist().catch((error) => console.error('恢复桌面顺序失败：', error));
+  });
+}
+
+function handleDragStart(event) {
+  dragOriginId = event?.item?.dataset?.widgetId || null;
+  dragLastOverFolder = null;
+  dragLastOverBookmark = null;
+  dragLastPoint = dragPoint(event);
+  dragOrderBefore = desktop.items.map((item) => item.id);
+  dragCancelled = false;
+  dragCancelNotice = false;
+  desktop.startDrag(dragOriginId);
+  const preview = document.querySelector('body > .ytab-drag-preview');
+  if (preview) {
+    for (const [property, value] of Object.entries(stageStyle.value)) preview.style.setProperty(property, value);
+  }
+  closeDesktopContextMenu();
+  if (dragOriginId) addDragListeners();
+}
+
+function handleDragMove(event, pointer) {
+  if (dragCancelled) return false;
+  const point = dragPoint(pointer || event);
+  if (point) {
+    dragLastPoint = point;
+    refreshDropTarget(point);
+  }
+  const item = desktop.findItem(dragOriginId);
+  if (!item || item.type !== 'bookmark') return true;
+  // 悬停在可收纳目标上时保持网格静止，避免排序预览把目标卡片挤走。
+  if (dragLastOverFolder || dragLastOverBookmark) return false;
+  return true;
+}
+
+async function handleDragEnd(event) {
+  if (!dragOriginId) return;
+  // 以松手那一刻的指针位置做最终判定；离开目标后应立即取消加入。
+  if (!dragCancelled) {
+    const point = dragPoint(event) || dragLastPoint;
+    if (point) refreshDropTarget(point);
+  }
+  const dragged = desktop.findItem(dragOriginId);
+  const folderId = dragLastOverFolder;
+  const bookmarkTargetId = dragLastOverBookmark;
+  const wasCancelled = dragCancelled;
+  const shouldRestoreOrder = wasCancelled || Boolean(folderId || bookmarkTargetId);
+  dragOriginId = null;
+  dragLastOverFolder = null;
+  dragLastOverBookmark = null;
+  dragLastPoint = null;
+  dragCancelled = false;
+  removeDragListeners();
+  desktop.endDrag();
+  if (shouldRestoreOrder) restoreDragOrder();
+  if (wasCancelled) {
+    if (dragCancelNotice) {
+      message.info({ content: '已取消移动，卡片保持原位', key: 'desktop-drag-cancelled' });
+    }
+    dragCancelNotice = false;
+    return;
+  }
+  dragOrderBefore = null;
+  dragCancelNotice = false;
+  if (dragged?.type === 'bookmark' && folderId) {
+    try {
+      const folder = desktop.findItem(folderId);
+      await desktop.moveBookmarkToFolder(dragged.urlId, folder.groupId);
+      const bookmarkName = data.urls.find((entry) => Number(entry.id) === Number(dragged.urlId))?.name || '书签';
+      message.success(`已把「${bookmarkName}」放进「${data.groupById.get(Number(folder.groupId))?.name || '文件夹'}」`);
+    } catch (error) {
+      message.error(error?.message || '移动书签失败');
+    }
+    return;
+  }
+  if (dragged?.type === 'bookmark' && bookmarkTargetId) {
+    const target = desktop.findItem(bookmarkTargetId);
+    const sourceBookmark = data.urls.find((entry) => Number(entry.id) === Number(dragged.urlId));
+    const targetBookmark = target?.type === 'bookmark'
+      ? data.urls.find((entry) => Number(entry.id) === Number(target.urlId))
+      : null;
+    if (sourceBookmark && targetBookmark && Number(sourceBookmark.id) !== Number(targetBookmark.id)) {
+      openMergeFolder([targetBookmark, sourceBookmark]);
+      return;
+    }
+  }
+  nextTick(() => {
+    desktop.persist().catch((error) => console.error('保存桌面顺序失败：', error));
+  });
+}
+
+function openMergeFolder(bookmarks) {
+  if (!bookmarks.length) return;
+  const names = bookmarks.map((bookmark) => bookmark.name);
+  newFolderOpen.value = false;
+  newFolderName.value = names.length === 2 ? Array.from(names.join(' · ')).slice(0, 40).join('') : '新建文件夹';
+  mergeFolderContext.value = {
+    ids: bookmarks.map((bookmark) => Number(bookmark.id)),
+    summary: names.slice(0, 3).join('、') + (names.length > 3 ? '…' : ''),
+  };
+  mergeFolderOpen.value = true;
+  nextTick(() => mergeFolderInputRef.value?.focus?.());
+}
+
+function closeMergeFolder() {
+  if (mergeFolderBusy.value) return;
+  mergeFolderOpen.value = false;
+  mergeFolderContext.value = null;
+  newFolderName.value = '';
+}
+
+async function confirmMergeFolder() {
+  const context = mergeFolderContext.value;
+  const name = newFolderName.value.trim();
+  if (!context || !name || mergeFolderBusy.value) return;
+  mergeFolderBusy.value = true;
+  try {
+    const ids = new Set(context.ids);
+    const position = desktop.items.findIndex((item) => item.urlId === context.ids[0]);
+    const order = desktop.items.slice(0, position).filter((item) => !ids.has(item.urlId)).length;
+    const created = await data.updateDesktopBookmarks(context.ids, 'group', name);
+    const folder = await desktop.ensureFolder(created.id);
+    await desktop.syncWithData();
+    const orderedIds = desktop.items.map((item) => item.id).filter((id) => id !== folder.id);
+    orderedIds.splice(order, 0, folder.id);
+    await desktop.reorder(orderedIds);
+    selectedIds.value.clear();
+    mergeFolderBusy.value = false;
+    closeMergeFolder();
+    message.success('已将 ' + ids.size + ' 个书签放入「' + name + '」');
+  } catch (error) {
+    mergeFolderBusy.value = false;
+    message.error(error?.message || '新建文件夹失败');
+  }
+}
+
+function onDesktopMenuKeydown(event) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  if (event.target instanceof HTMLInputElement) return;
+  event.preventDefault();
+  const items = Array.from(desktopMenuRef.value?.querySelectorAll('button[role="menuitem"]') || []);
+  if (!items.length) return;
+  const current = items.indexOf(document.activeElement);
+  let next = 0;
+  if (event.key === 'End') next = items.length - 1;
+  else if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length;
+  else if (event.key === 'ArrowUp') next = current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length;
+  items[next]?.focus({ preventScroll: true });
+}
+
+function closeDesktopContextMenu() {
+  desktopMenu.value = null;
+}
+
+function openDesktopContextMenu(event) {
+  const target = event.target;
+  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], .ant-modal-root')) return;
+  event.preventDefault();
+  const x = event.clientX;
+  const y = event.clientY;
+  desktopMenu.value = { left: x, top: y };
+  nextTick(() => {
+    const menu = desktopMenuRef.value;
+    if (!menu) return;
+    // 弹出过渡带 scale，getBoundingClientRect 会量到动画中的临时尺寸；
+    // 用布局尺寸才能把新增菜单项后的整张菜单稳妥地限制在视口内。
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const margin = 8;
+    desktopMenu.value = {
+      left: Math.max(margin, Math.min(x, window.innerWidth - width - margin)),
+      top: Math.max(margin, Math.min(y, window.innerHeight - height - margin)),
+    };
+    menu.querySelector('button[role="menuitem"]')?.focus({ preventScroll: true });
+  });
+}
+
+function onDocumentPointerDown(event) {
+  if (!desktopMenu.value) return;
+  if (desktopMenuRef.value?.contains(event.target)) return;
+  closeDesktopContextMenu();
+}
+
+function onDocumentKeydown(event) {
+  if (event.key === 'Escape' && desktopMenu.value) closeDesktopContextMenu();
+}
+
+function onDesktopMenuViewportChange() {
+  if (desktopMenu.value) closeDesktopContextMenu();
+}
+
+async function handleDesktopMenuAction(action) {
+  closeDesktopContextMenu();
+  if (action === 'add') {
+    openAddBookmark();
+  } else if (action === 'folder') {
+    newFolderOpen.value = true;
+  } else if (action === 'edit') {
+    handleToggleEdit();
+  } else if (action === 'appearance') {
+    settingsOpen.value = true;
+  } else if (action === 'wallpaper') {
+    const chosen = await theme.randomizeWallpaper();
+    if (chosen) message.success(`已换上远程摄影壁纸：${chosen.name}`);
+    else message.error(theme.wallpaperError || '获取壁纸失败，请稍后重试');
+  } else if (action === 'reset') {
+    Modal.confirm({
+      title: '恢复默认桌面布局？',
+      content: '卡片会重新按默认顺序排列，文件夹尺寸恢复自动适配。书签和文件夹本身不会被删除。',
+      okText: '恢复布局',
+      cancelText: '取消',
+      onOk: async () => {
+        await desktop.resetLayout();
+        message.success('已恢复默认桌面布局');
+      },
+    });
+  }
+}
+
+function onGlobalKeydown(event) {
+  if (event.defaultPrevented || event.isComposing) return;
+  const modifier = event.ctrlKey || event.metaKey;
+  if (!modifier || event.altKey || event.key.toLowerCase() !== 'k') return;
+  // 有弹窗时不叠加新的弹窗；搜索已打开时也不重复触发。
+  if (searchOpen.value || settingsOpen.value || folderOpen.value || editorOpen.value) return;
+  event.preventDefault();
+  searchOpen.value = true;
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown);
+  document.addEventListener('pointerdown', onDocumentPointerDown, true);
+  document.addEventListener('keydown', onDocumentKeydown);
+  window.addEventListener('resize', onDesktopMenuViewportChange);
+  window.addEventListener('scroll', onDesktopMenuViewportChange, true);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown);
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+  document.removeEventListener('keydown', onDocumentKeydown);
+  window.removeEventListener('resize', onDesktopMenuViewportChange);
+  window.removeEventListener('scroll', onDesktopMenuViewportChange, true);
+  desktop.endDrag();
+});
+</script>
+
+<style scoped>
+/* ---------- 页面基底 ---------- */
+.home-page {
+  --photo-scrim: linear-gradient(to bottom, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.54) 320px, transparent 600px);
+  position: relative;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: var(--text);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 480px at 8% -12%, rgba(var(--accent-rgb), 0.09), transparent 68%),
+    radial-gradient(900px 500px at 100% 0%, rgba(175, 82, 222, 0.05), transparent 72%);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+:global(html.dark .home-page) {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1000px 480px at 8% -12%, rgba(var(--accent-rgb), 0.13), transparent 68%),
+    radial-gradient(900px 500px at 100% 0%, rgba(175, 82, 222, 0.07), transparent 72%);
+}
+
+.home-page.has-photo {
+  background-color: #dfe3ea;
+  background-image: none;
+}
+
+:global(html.dark .home-page.has-photo) {
+  background-color: #111113;
+  background-image: none;
+}
+
+.wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--photo-scrim);
+  animation: wallpaper-reveal 0.4s ease both;
+}
+
+.wallpaper-layer::after {
+  position: absolute;
+  inset: 0;
+  background: var(--photo-scrim);
+  content: '';
+}
+
+:global(html.dark .home-page.has-photo) {
+  --photo-scrim: rgba(22, 22, 23, 0.52);
+}
+
+.wallpaper-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@keyframes wallpaper-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.home-page.settings-open {
+  padding-right: calc(var(--settings-width) + 24px);
+}
+
+@media (max-width: 840px) {
+  .home-page.settings-open {
+    padding-right: 0;
+    min-height: 0;
+  }
+
+  .settings-open .page-shell {
+    height: calc(100dvh - var(--settings-height) - 20px);
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .settings-open .desktop-main {
+    padding-top: 8px;
+  }
+
+  .settings-open :is(.hero-search, .section-heading, .selection-bar) {
+    display: none;
+  }
+}
+
+.page-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1280px;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 0 clamp(24px, 5.5vw, 76px);
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  position: sticky;
+  top: 12px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  min-height: 48px;
+  margin-top: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+}
+
+.brand-mark {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+.brand-name {
+  margin: 0;
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 17.5px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Interface chrome uses its own adaptive glass backing; wallpaper text effects stay on the hero. */
+.glass-copy {
+  font-family: var(--font-desktop);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.top-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-solid) 62%, transparent);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text-soft);
+  background: transparent;
+  font-size: 17px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.icon-button:hover {
+  color: var(--text);
+  background: var(--soft-fill-hover);
+}
+
+.icon-button:active {
+  transform: scale(0.94);
+}
+
+.theme-button :deep(svg) {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- 开场与标题 ---------- */
+.desktop-main {
+  flex: 1;
+  width: 100%;
+  padding-top: clamp(20px, 5vh, 64px);
+}
+
+.hero {
+  display: grid;
+  justify-items: center;
+  margin-bottom: 24px;
+}
+
+.hero-search {
+  margin: 0 auto clamp(32px, 6vh, 64px);
+}
+
+.widget-section {
+  width: 100%;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 26px;
+}
+
+.heading-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  min-width: 0;
+}
+
+.has-photo .heading-main {
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  background: var(--panel-glass);
+}
+
+.has-photo .brand {
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+}
+
+.heading-caption {
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums;
+}
+
+.heading-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.manage-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-soft);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: var(--glass-blur-light);
+  -webkit-backdrop-filter: var(--glass-blur-light);
+  font-size: 13px;
+  font-weight: 540;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.manage-button:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.manage-button:active {
+  transform: scale(0.97);
+}
+
+.manage-button.is-active {
+  border-color: transparent;
+  color: #fff;
+  background: var(--accent);
+}
+
+:global(.ant-popover .ant-popover-inner) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--menu-glass);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+:global(.ant-popover .ant-popover-arrow::before) {
+  background: var(--modal-bg);
+}
+
+.folder-create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-create-input {
+  width: 188px;
+}
+
+.folder-create-submit {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  color: #fff;
+  background: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.folder-create-submit:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.folder-create-submit:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 90%, #000);
+}
+
+/* ---------- 动态网格舞台 ---------- */
+.selection-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -10px 0 24px;
+  padding: 8px 12px;
+  background: var(--surface-solid);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+  font-size: 14px;
+}
+
+.selection-bar span {
+  margin-right: auto;
+}
+
+.selection-bar button {
+  min-height: 40px;
+  padding-inline: 10px;
+}
+
+.selection-bar .delete-selection {
+  color: var(--danger);
+}
+
+.selection-bar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.widget-stage-wrap {
+  position: relative;
+}
+
+.widget-stage-wrap.is-arranging :deep(.add-tile-item) {
+  display: none !important;
+}
+
+.widget-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--grid-short));
+  grid-auto-rows: var(--grid-short);
+  grid-auto-flow: row dense;
+  column-gap: var(--grid-outer);
+  row-gap: var(--grid-outer);
+  align-items: start;
+  justify-content: start;
+  width: 100%;
+  margin: 0;
+  padding: 2px 0 10px;
+  list-style: none;
+}
+
+.widget-stage :deep(.widget-ghost) {
+  opacity: 0.32;
+}
+
+.widget-stage :deep(.widget-ghost .widget-surface),
+.widget-stage :deep(.widget-ghost .tile-surface) {
+  background: rgba(var(--accent-rgb), 0.1);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  backdrop-filter: none;
+}
+
+.widget-stage :deep(.widget-ghost .slot) {
+  visibility: hidden;
+}
+
+.widget-stage :deep(.widget-chosen) {
+  z-index: 8;
+  cursor: grabbing;
+}
+
+.widget-stage :deep(.widget-chosen .widget-surface),
+.widget-stage :deep(.widget-chosen .tile-surface) {
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.18), 0 0 0 2px var(--accent);
+}
+
+/* ---------- 空桌面 ---------- */
+.empty-desktop {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 28px 16px;
+  border-radius: var(--radius-panel);
+  text-align: center;
+  animation: empty-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.has-photo .empty-desktop {
+  background: var(--modal-bg);
+}
+
+.empty-visual {
+  position: relative;
+  width: 122px;
+  height: 104px;
+  margin: -8px 0 10px;
+  transform: scale(0.78);
+}
+
+.empty-visual::before {
+  content: '';
+  position: absolute;
+  inset: -24px -28px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.16), transparent);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.empty-tile {
+  position: absolute;
+  display: block;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-control);
+  background: linear-gradient(145deg, rgba(var(--accent-rgb), 0.13), rgba(var(--accent-rgb), 0.055));
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--accent-rgb), 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 5px rgba(0, 0, 0, 0.035);
+  corner-shape: var(--ui-corner-shape);
+}
+
+.et-1 { top: 0; left: 0; }
+.et-2 { top: 4px; right: 0; opacity: 0.72; }
+.et-3 { bottom: 0; left: 8px; opacity: 0.5; }
+
+.empty-glyph {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-control);
+  color: #fff;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 82%, #fff) 0%,
+    var(--accent) 48%,
+    color-mix(in srgb, var(--accent) 86%, #000) 100%
+  );
+  box-shadow:
+    0 10px 24px rgba(var(--accent-rgb), 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  corner-shape: var(--ui-corner-shape);
+  font-size: 23px;
+}
+
+.empty-desktop h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(22px, 2vw, 25px);
+  font-weight: 680;
+  line-height: 1.28;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.empty-copy {
+  max-width: 360px;
+  margin: 10px 0 0;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.empty-actions .primary-button,
+.empty-actions .secondary-button {
+  height: 40px;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.empty-actions .primary-button {
+  box-shadow: 0 2px 6px rgba(var(--accent-rgb), 0.16);
+  transition: background-color 0.16s ease, box-shadow 0.2s ease, transform 0.16s ease;
+}
+
+.empty-actions .primary-button:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 8px 22px rgba(var(--accent-rgb), 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.empty-actions .primary-button:active,
+.empty-actions .secondary-button:active {
+  transform: scale(0.97);
+}
+
+@keyframes empty-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+.primary-button,
+.secondary-button,
+.quiet-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.primary-button {
+  color: #fff;
+  background: var(--accent);
+}
+
+.primary-button:hover {
+  background: color-mix(in srgb, var(--accent) 90%, #000);
+}
+
+.secondary-button {
+  border-color: var(--border);
+  color: var(--text);
+  background: var(--surface-solid);
+}
+
+.secondary-button:hover {
+  background: var(--surface-hover);
+}
+
+.quiet-button {
+  color: var(--accent);
+  background: transparent;
+}
+
+.quiet-button:hover {
+  background: rgba(var(--accent-rgb), 0.09);
+}
+
+.primary-button:focus-visible,
+.secondary-button:focus-visible,
+.quiet-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ---------- 隐藏区 ---------- */
+.hidden-tray {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-top: 24px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  backdrop-filter: var(--glass-blur-light);
+  -webkit-backdrop-filter: var(--glass-blur-light);
+}
+
+.hidden-tray-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.hidden-tray-label small {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--soft-fill-hover);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hidden-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-soft);
+  background: var(--surface);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.hidden-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.hidden-chip-plus {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.1);
+  font-size: 10px;
+}
+
+.hidden-chip-name {
+  overflow: hidden;
+  max-width: 140px;
+  font-weight: 520;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-chip small {
+  flex: 0 0 auto;
+  color: var(--faint);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 页脚 ---------- */
+.page-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: auto;
+  padding: 32px 0 24px;
+}
+
+.footer-copy,
+.footer-meta {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+}
+
+.footer-meta {
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-left: auto;
+}
+
+.has-photo :is(.footer-copy, .footer-meta, .brand) {
+  padding: 6px 12px;
+  border-radius: var(--radius-panel);
+  color: var(--text);
+  background: var(--panel-glass);
+}
+
+.footer-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text);
+  font-weight: 620;
+  letter-spacing: -0.005em;
+}
+
+.footer-shortcut > span {
+  margin-left: 3px;
+}
+
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-soft);
+  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  font-family: var(--font-system);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.footer-sep {
+  width: 1px;
+  height: 13px;
+  margin: 0 2px;
+  background: var(--border-strong);
+  opacity: 0.75;
+}
+
+/* ---------- 桌面右键菜单 ---------- */
+.desktop-context-menu {
+  position: fixed;
+  z-index: 90;
+  width: 236px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-menu);
+  color: var(--text);
+  background: var(--menu-glass);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  corner-shape: var(--ui-corner-shape);
+  transform-origin: top left;
+}
+
+.desktop-menu-caption {
+  padding: 7px 10px 4px;
+  color: var(--faint);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.desktop-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-menu-item);
+  color: var(--text);
+  background: transparent;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.desktop-menu-item :deep(.anticon) {
+  flex: 0 0 auto;
+  width: 16px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.desktop-menu-item:hover,
+.desktop-menu-item:focus-visible {
+  color: var(--text);
+  background: var(--soft-fill-hover);
+  outline: none;
+}
+
+.desktop-menu-item:hover :deep(.anticon),
+.desktop-menu-item:focus-visible :deep(.anticon) {
+  color: var(--text);
+}
+
+.desktop-menu-item.is-danger {
+  color: var(--danger);
+}
+
+.desktop-menu-item.is-danger:hover,
+.desktop-menu-item.is-danger:focus-visible {
+  color: var(--danger);
+  background: rgba(255, 59, 48, 0.1);
+}
+
+.desktop-menu-item.is-danger :deep(.anticon) {
+  color: var(--danger);
+}
+
+.desktop-menu-divider {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--border);
+}
+
+.desktop-menu-range-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 3px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.desktop-menu-range-label output {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.desktop-menu-range {
+  display: block;
+  width: calc(100% - 16px);
+  height: 22px;
+  margin: 0 8px 4px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.desktop-menu-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 5px;
+}
+
+.desktop-menu-pop-enter-active,
+.desktop-menu-pop-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.desktop-menu-pop-enter-from,
+.desktop-menu-pop-leave-to {
+  opacity: 0;
+  transform: scale(0.96) translateY(-3px);
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 820px) {
+  .page-shell {
+    padding-inline: clamp(18px, 5vw, 36px);
+  }
+
+  .desktop-main {
+    padding-top: 28px;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .manage-button {
+    height: 44px;
+  }
+
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+}
+
+@media (max-width: 520px) {
+  .page-shell {
+    padding-inline: 16px;
+  }
+
+  .brand-name {
+    max-width: 160px;
+  }
+
+  .heading-caption {
+    width: 100%;
+  }
+
+  .empty-desktop {
+    padding: 16px 8px 24px;
+  }
+
+  .empty-actions {
+    gap: 8px;
+    margin-top: 22px;
+  }
+
+  .empty-actions .primary-button,
+  .empty-actions .secondary-button {
+    height: 44px;
+    padding: 0 12px;
+  }
+
+  .page-footer {
+    align-items: center;
+    flex-direction: column;
+    padding-top: 28px;
+  }
+
+  .footer-meta {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallpaper-layer {
+    animation: none;
+  }
+
+  .icon-button,
+  .manage-button,
+  .hidden-chip,
+  .primary-button,
+  .secondary-button,
+  .quiet-button {
+    transition: none;
+  }
+
+  .empty-desktop {
+    animation: none;
+  }
+}
+
+.merge-folder-form {
+  padding-top: 4px;
+}
+
+.merge-folder-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--soft-fill);
+  corner-shape: var(--ui-corner-shape);
+}
+
+.merge-folder-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-control);
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  font-size: 20px;
+}
+
+.merge-folder-copy {
+  min-width: 0;
+}
+
+.merge-folder-copy strong {
+  display: block;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.merge-folder-copy p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.merge-folder-copy p span {
+  margin: 0 3px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.merge-folder-label {
+  display: block;
+  margin: 0 0 6px 2px;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.merge-folder-tip {
+  margin: 9px 2px 18px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.merge-folder-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.merge-folder-cancel,
+.merge-folder-confirm {
+  height: 36px;
+  padding: 0 17px;
+  border-radius: var(--radius-chip);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease, background-color 0.18s ease;
+}
+
+.merge-folder-cancel {
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--soft-fill);
+}
+
+.merge-folder-confirm {
+  border: 0;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 2px 8px rgba(var(--accent-rgb), 0.24);
+}
+
+.merge-folder-cancel:hover {
+  background: var(--soft-fill-hover);
+}
+
+.merge-folder-confirm:hover {
+  filter: brightness(1.06);
+}
+
+.merge-folder-cancel:active,
+.merge-folder-confirm:active {
+  transform: scale(0.97);
+}
+
+.merge-folder-confirm:disabled,
+.merge-folder-cancel:disabled {
+  cursor: default;
+  filter: none;
+  opacity: 0.48;
+}
+</style>
