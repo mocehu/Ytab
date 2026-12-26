@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice">
+  <title>青岚薄雾</title>
+  <defs>
+    <linearGradient id="mist-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#184d5d"/>
+      <stop offset=".36" stop-color="#4e9b98"/>
+      <stop offset=".68" stop-color="#aad7c2"/>
+      <stop offset="1" stop-color="#f0efce"/>
+    </linearGradient>
+    <radialGradient id="mist-sun" cx=".29" cy=".27" r=".48">
+      <stop offset="0" stop-color="#fffede" stop-opacity=".95"/>
+      <stop offset=".22" stop-color="#f6f6c8" stop-opacity=".46"/>
+      <stop offset=".58" stop-color="#bfe4c8" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#7dbfb1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ridge-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#70ada3"/>
+      <stop offset="1" stop-color="#3e8582"/>
+    </linearGradient>
+    <linearGradient id="ridge-mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#307b79"/>
+      <stop offset="1" stop-color="#155b5d"/>
+    </linearGradient>
+    <linearGradient id="ridge-near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#104c50"/>
+      <stop offset="1" stop-color="#082e35"/>
+    </linearGradient>
+    <filter id="mist-blur" x="-30%" y="-200%" width="160%" height="500%">
+      <feGaussianBlur stdDeviation="30"/>
+    </filter>
+    <filter id="mist-soft" x="-30%" y="-200%" width="160%" height="500%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1200" fill="url(#mist-sky)"/>
+  <rect width="1920" height="1200" fill="url(#mist-sun)"/>
+  <circle cx="558" cy="322" r="151" fill="#fffbd4" opacity=".21" filter="url(#mist-blur)"/>
+  <circle cx="558" cy="322" r="82" fill="#fffbd9" opacity=".95"/>
+  <g fill="none" stroke="#e8f5cf" stroke-linecap="round" opacity=".55">
+    <path d="M758 288 Q 780 267 800 288 Q 822 267 842 287" stroke-width="3.4"/>
+    <path d="M870 250 Q 886 236 903 250 Q 918 236 936 250" stroke-width="2.8" opacity=".7"/>
+    <path d="M692 386 Q 708 372 724 386 Q 740 372 756 386" stroke-width="2.8" opacity=".6"/>
+  </g>
+  <path d="M0 770 C 160 690 294 618 458 658 C 578 688 688 562 832 526 C 980 488 1092 590 1214 664 C 1356 748 1488 604 1642 566 C 1764 536 1840 564 1920 600 L1920 1200 0 1200Z" fill="url(#ridge-far)" opacity=".72"/>
+  <ellipse cx="630" cy="688" rx="720" ry="48" fill="#f1f6db" opacity=".34" filter="url(#mist-blur)"/>
+  <path d="M0 854 C 184 768 354 708 532 744 C 690 776 808 672 984 642 C 1170 610 1296 720 1486 774 C 1650 822 1780 742 1920 704 L1920 1200 0 1200Z" fill="url(#ridge-mid)" opacity=".92"/>
+  <ellipse cx="356" cy="838" rx="540" ry="48" fill="#d4eed9" opacity=".30" filter="url(#mist-blur)"/>
+  <ellipse cx="1450" cy="842" rx="650" ry="50" fill="#d4eed9" opacity=".3" filter="url(#mist-blur)"/>
+  <path d="M0 956 C 190 856 426 834 660 888 C 900 942 1100 852 1350 850 C 1570 848 1764 904 1920 856 L1920 1200 0 1200Z" fill="url(#ridge-near)"/>
+  <ellipse cx="1330" cy="1010" rx="720" ry="75" fill="#d1eee0" opacity=".24" filter="url(#mist-blur)"/>
+  <path d="M0 1072 C 280 994 520 1006 800 1038 C 1120 1074 1470 962 1920 1012 L1920 1200 0 1200Z" fill="#051f28"/>
+  <g fill="#04232b">
+    <path d="M138 1064 L184 942 208 1000 252 882 300 1006 334 956 396 1082Z"/>
+    <path d="M444 1062 L482 974 512 1018 554 930 594 1022 618 988 666 1086Z" opacity=".82"/>
+    <path d="M1438 1066 L1490 950 1522 1008 1562 902 1608 1012 1644 964 1704 1088Z"/>
+    <path d="M1734 1090 L1778 994 1802 1036 1832 952 1876 1042 1892 1018 1920 1080 L1920 1136 1734 1136Z" opacity=".8"/>
+  </g>
+  <g fill="none" stroke="#b9e1d1" stroke-width="2" opacity=".16">
+    <path d="M232 1102 Q 520 1030 788 1064 T 1300 1060"/>
+    <path d="M1050 1108 Q 1360 1058 1600 1072 T 1880 1098"/>
+  </g>
+</svg>
+

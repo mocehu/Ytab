@@ -1,37 +1,509 @@
-@import './base.css';
+/* Y-Tab · 全局基础样式与主题变量
+   视觉语言参考 macOS：系统字体、克制的层级、中性材质与清晰的交互反馈。
+   所有视觉资源都在本地，不引入远程字体、图标库或图片。 */
 
-#app {
-    margin: 0 auto;
-    padding: 2vw;
-    font-weight: normal;
-    font-family: Avenir, Helvetica, Arial, sans-serif;
-    width: 100%;
-    min-height: 100vh;
+:root {
+  --accent: #0066cc;
+  --accent-rgb: 0, 102, 204;
+  --text: #1d1d1f;
+  --text-soft: #424245;
+  --muted: #55555c;
+  --faint: #65656c;
+  --bg: #f5f5f7;
+  --border: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.14);
+  --surface: rgba(255, 255, 255, 0.7);
+  --surface-solid: #ffffff;
+  --surface-hover: rgba(255, 255, 255, 0.94);
+  --modal-bg: #ffffff;
+  --soft-fill: rgba(118, 118, 128, 0.08);
+  --soft-fill-hover: rgba(118, 118, 128, 0.13);
+  --widget-bg: rgba(255, 255, 255, 0.74);
+  --widget-bg-hover: rgba(255, 255, 255, 0.88);
+  --widget-border: rgba(255, 255, 255, 0.76);
+  --widget-ring: rgba(0, 0, 0, 0.06);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.035), 0 3px 10px rgba(0, 0, 0, 0.035);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-modal: 0 28px 80px rgba(0, 0, 0, 0.22), 0 4px 16px rgba(0, 0, 0, 0.08);
+  --danger: #ff3b30;
+  --success: #248a3d;
+  --warning: #c93400;
+  /* 行间距必须容得下卡片下方的名称标签；默认 84 / 192 是一套严格对齐的网格。 */
+  --grid-child: 60px;
+  --grid-pad: 12px;
+  --grid-inner: 8px;
+  --grid-outer: 24px;
+  --grid-short: 84px;
+  --grid-long: 192px;
+  --ui-radius: 20px;
+  --ui-blur: 24px;
+  --ui-corner-shape: superellipse(2.12);
+  --radius-widget: var(--ui-radius);
+  --settings-width: clamp(380px, 35vw, 480px);
+  --settings-height: min(78dvh, 760px);
+  --radius-menu: 16px;
+  --radius-menu-item: calc(var(--radius-menu) - 6px);
+  --radius-modal: 24px;
+  --radius-control: 14px;
+  --radius-chip: 11px;
+  --radius-panel: 20px;
+  /* 子项与圆角滑杆同向变化；默认 20px 时保留原有比例。 */
+  --radius-child-delta: calc(var(--ui-radius) - 20px);
+  --glass-blur: blur(var(--ui-blur)) saturate(140%);
+  --glass-blur-light: blur(calc(var(--ui-blur) * 0.6)) saturate(125%);
+  --panel-glass: color-mix(in srgb, var(--modal-bg) 90%, transparent);
+  --menu-glass: color-mix(in srgb, var(--modal-bg) 92%, transparent);
+  --font-system: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif;
+  --font-desktop: var(--font-system);
+  color-scheme: light;
 }
 
-a,
-.green {
-    text-decoration: none;
-    color: hsla(160, 100%, 37%, 1);
-    transition: 0.4s;
-    padding: 3px;
+html.dark {
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, white);
+  --text: #f5f5f7;
+  --text-soft: #d1d1d6;
+  --muted: #bcbcc3;
+  --faint: #ababaf;
+  --bg: #161617;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --surface: rgba(36, 36, 38, 0.72);
+  --surface-solid: #2c2c2e;
+  --surface-hover: rgba(58, 58, 60, 0.94);
+  --modal-bg: #242426;
+  --soft-fill: rgba(235, 235, 245, 0.09);
+  --soft-fill-hover: rgba(235, 235, 245, 0.14);
+  --widget-bg: rgba(44, 44, 46, 0.72);
+  --widget-bg-hover: rgba(58, 58, 60, 0.88);
+  --widget-border: rgba(255, 255, 255, 0.08);
+  --widget-ring: rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22), 0 3px 12px rgba(0, 0, 0, 0.16);
+  --shadow-md: 0 16px 38px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-modal: 0 28px 90px rgba(0, 0, 0, 0.52), 0 4px 16px rgba(0, 0, 0, 0.26);
+  --danger: #ff453a;
+  --success: #30d158;
+  --warning: #ffd60a;
+  color-scheme: dark;
 }
 
-@media (hover: hover) {
-    a:hover {
-        background-color: hsla(160, 100%, 37%, 0.2);
-    }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-@media (min-width: 1024px) {
-    body {
-        display: flex;
-        place-items: center;
-    }
+html {
+  min-width: 320px;
+  background: var(--bg);
+  scroll-behavior: smooth;
+}
 
-    /*#app {*/
-    /*  display: grid;*/
-    /*  grid-template-columns: 1fr 1fr;*/
-    /*  padding: 0 2rem;*/
-    /*}*/
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-system);
+  font-size: 15px;
+  letter-spacing: -0.008em;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: var(--text);
+  background: rgba(var(--accent-rgb), 0.2);
+}
+
+#app,
+.app-viewport {
+  min-height: 100vh;
+}
+
+.app-viewport {
+  position: relative;
+  isolation: isolate;
+}
+
+/* ---------- 桌面文字效果（只用于直接叠在桌面/壁纸上的文字） ---------- */
+@media (max-width: 840px) {
+  :root {
+    --settings-width: calc(100% - 24px);
+    --settings-height: min(74dvh, 560px);
+  }
+}
+
+body > .ytab-drag-preview {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
+  filter: drop-shadow(0 8px 12px rgb(0 0 0 / 20%));
+}
+
+.hide-labels .widget-stage .desktop-copy {
+  display: none;
+}
+
+.has-photo .widget-stage .desktop-copy {
+  background: var(--panel-glass);
+  border-radius: var(--radius-chip);
+  padding-inline: 5px;
+  font-weight: 600;
+}
+
+.desktop-copy {
+  font-family: var(--font-desktop);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:root {
+  --desktop-ink: color-mix(in srgb, var(--accent) 60%, #101116);
+  --desktop-halo: rgba(255, 255, 255, 0.85);
+}
+
+html.dark {
+  --desktop-ink: color-mix(in srgb, var(--accent) 32%, white);
+  --desktop-halo: rgba(0, 0, 0, 0.8);
+}
+
+:root[data-text-effect] .desktop-copy {
+  color: var(--desktop-ink);
+}
+
+:root[data-text-effect='outline'] .desktop-copy {
+  -webkit-text-stroke: 0.06em var(--desktop-halo);
+  paint-order: stroke fill;
+}
+
+:root[data-text-effect='shadow'] .desktop-copy {
+  text-shadow: 0 1px 3px var(--desktop-halo), 0 2px 10px var(--desktop-halo);
+}
+
+/* ---------- 启动与错误页 ---------- */
+.boot-screen {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px;
+  text-align: center;
+  gap: 10px;
+}
+
+.boot-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-control);
+  color: #fff;
+  font-family: var(--font-system);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  background: var(--accent);
+  box-shadow: 0 8px 20px rgba(var(--accent-rgb), 0.22);
+}
+
+.boot-mark-pulse {
+  animation: boot-breathe 1.8s ease-in-out infinite;
+}
+
+.boot-caption {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.boot-screen h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.boot-screen p {
+  max-width: 460px;
+  margin: 0;
+  color: var(--muted);
+}
+
+.soft-button {
+  height: 36px;
+  margin-top: 16px;
+  padding: 0 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-solid);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.soft-button:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+@keyframes boot-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.76;
+  }
+}
+
+/* ---------- Ant Design Vue 弹层通用外观 ---------- */
+.ytab-modal .ant-modal-content {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-modal);
+  background: var(--modal-bg) !important;
+  box-shadow: var(--shadow-modal);
+  corner-shape: var(--ui-corner-shape);
+}
+
+.ytab-modal .ant-modal-header {
+  margin: 0;
+  padding: 26px 28px 0;
+  background: transparent;
+}
+
+.ytab-modal .ant-modal-title {
+  color: var(--text);
+}
+
+.ytab-modal .ant-modal-body {
+  padding: 22px 28px 26px;
+}
+
+.ytab-modal .ant-modal-footer {
+  margin: 0;
+  padding: 0 28px 24px;
+}
+
+.ytab-modal .ant-modal-close {
+  top: 20px;
+  right: 20px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--soft-fill);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.ytab-modal .ant-modal-close:hover {
+  color: var(--text);
+  background: var(--soft-fill-hover);
+}
+
+.ant-modal-root:has(.ytab-modal) .ant-modal-mask {
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.modal-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 36px;
+}
+
+.modal-heading-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-chip);
+  color: var(--accent-ink, var(--accent));
+  background: rgba(var(--accent-rgb), 0.1);
+  font-size: 18px;
+}
+
+.modal-heading-title {
+  display: block;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.modal-heading-desc {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* 弹层内的输入控件使用柔和表面，深浅主题共用 */
+.modal-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.modal-field-hint {
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.modal-field-error {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+.ytab-modal .ant-input,
+.ytab-modal .ant-input-affix-wrapper,
+.ytab-modal .ant-select-selector,
+.ytab-modal .ant-input-number {
+  font-size: 14px;
+}
+
+.ytab-modal .ant-input-affix-wrapper {
+  background: var(--soft-fill);
+  border-color: transparent;
+}
+
+.ytab-modal .ant-input-affix-wrapper:hover,
+.ytab-modal .ant-input-affix-wrapper-focused {
+  background: var(--surface-solid);
+  border-color: var(--accent);
+}
+
+.ytab-modal .ant-input-affix-wrapper > input.ant-input {
+  background: transparent;
+}
+
+.ytab-modal .ant-btn {
+  border-radius: var(--radius-chip);
+  box-shadow: none;
+  font-weight: 500;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.ytab-modal .ant-btn-primary {
+  box-shadow: none;
+  font-weight: 600;
+}
+
+/* 全站滚动条：默认隐藏感，悬停时清晰可见 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.36) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgba(128, 128, 128, 0.36);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (max-width: 600px) {
+  .ytab-modal .ant-modal-header {
+    padding: 18px 16px 0;
+  }
+
+  .ytab-modal .ant-modal-body {
+    padding: 16px;
+  }
+
+  .ytab-modal .ant-modal-close {
+    top: 12px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .ytab-modal input.ant-input {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* 降低透明度：关闭毛玻璃，改用实色面板，保证文字对比度。 */
+@media (prefers-reduced-transparency: reduce) {
+  *,
+  *::before,
+  *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  :root {
+    --ui-blur: 0px !important;
+    --panel-glass: var(--modal-bg) !important;
+    --menu-glass: var(--modal-bg) !important;
+    --widget-bg: rgba(255, 255, 255, 0.96);
+    --widget-bg-hover: #ffffff;
+  }
+
+  html.dark {
+    --widget-bg: rgba(44, 44, 46, 0.98);
+    --widget-bg-hover: #3a3a3c;
+  }
+
+  .topbar {
+    background: var(--modal-bg) !important;
+  }
 }

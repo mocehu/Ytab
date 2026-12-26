@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice">
+  <title>薰衣草花田</title>
+  <defs>
+    <linearGradient id="lav-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#455eb3"/>
+      <stop offset=".31" stop-color="#8784d3"/>
+      <stop offset=".61" stop-color="#d7a6d8"/>
+      <stop offset=".83" stop-color="#ffc6af"/>
+      <stop offset="1" stop-color="#ffe0b5"/>
+    </linearGradient>
+    <radialGradient id="lav-sun" cx=".71" cy=".36" r=".55">
+      <stop offset="0" stop-color="#fff7d6" stop-opacity=".9"/>
+      <stop offset=".24" stop-color="#ffddb0" stop-opacity=".42"/>
+      <stop offset=".6" stop-color="#ffc6b2" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#edbdce" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lav-hill-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b49ad8"/>
+      <stop offset="1" stop-color="#7a67b4"/>
+    </linearGradient>
+    <linearGradient id="lav-hill-mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9070bf"/>
+      <stop offset="1" stop-color="#5d4b9e"/>
+    </linearGradient>
+    <linearGradient id="lav-hill-near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6551a8"/>
+      <stop offset=".58" stop-color="#453b86"/>
+      <stop offset="1" stop-color="#282553"/>
+    </linearGradient>
+    <linearGradient id="lav-path" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffe3b7" stop-opacity=".12"/>
+      <stop offset=".5" stop-color="#ffe8be" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#ffe3b7" stop-opacity=".08"/>
+    </linearGradient>
+    <filter id="lav-soft" x="-30%" y="-150%" width="160%" height="400%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1200" fill="url(#lav-sky)"/>
+  <rect width="1920" height="1200" fill="url(#lav-sun)"/>
+  <circle cx="1452" cy="428" r="132" fill="#ffe7b4" opacity=".32" filter="url(#lav-soft)"/>
+  <circle cx="1452" cy="428" r="76" fill="#fff0c4" opacity=".95"/>
+  <g fill="#fff4e4" opacity=".3" filter="url(#lav-soft)">
+    <ellipse cx="392" cy="366" rx="330" ry="31"/>
+    <ellipse cx="1012" cy="462" rx="286" ry="25"/>
+    <ellipse cx="1700" cy="562" rx="320" ry="29"/>
+  </g>
+  <g fill="none" stroke="#fff5e9" stroke-width="3" stroke-linecap="round" opacity=".44">
+    <path d="M252 346 Q 304 314 356 346 T 468 342 T 578 346" filter="url(#lav-soft)"/>
+    <path d="M842 256 Q 892 228 942 256 T 1042 252" opacity=".63"/>
+    <path d="M1186 582 Q 1236 552 1286 582 T 1384 578" opacity=".4"/>
+  </g>
+  <path d="M0 782 C 184 718 352 662 554 700 C 748 734 908 684 1110 628 C 1330 568 1516 622 1680 672 C 1794 706 1870 694 1920 680 L1920 1200 0 1200Z" fill="url(#lav-hill-far)"/>
+  <path d="M0 868 C 220 756 442 740 668 792 C 864 836 1052 798 1234 738 C 1470 662 1712 676 1920 760 L1920 1200 0 1200Z" fill="url(#lav-hill-mid)"/>
+  <path d="M0 936 C 262 828 542 808 788 850 C 1024 890 1240 876 1420 842 C 1624 804 1786 820 1920 862 L1920 1200 0 1200Z" fill="#b293dc" opacity=".24"/>
+  <path d="M0 990 C 306 866 626 854 864 882 C 1112 912 1324 876 1536 826 C 1716 784 1840 792 1920 816 L1920 1200 0 1200Z" fill="url(#lav-hill-near)"/>
+  <path d="M842 1200 C 912 1090 1048 982 1122 858 C 1152 808 1174 782 1196 752 L 1220 752 C 1214 802 1206 854 1196 918 C 1176 1062 1186 1126 1236 1200Z" fill="url(#lav-path)" opacity=".66"/>
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#bca2ec" opacity=".72">
+      <path d="M-60 1142 Q 470 982 940 940 T 1920 944" stroke-width="11" stroke-dasharray="2 24"/>
+      <path d="M-90 1086 Q 420 962 880 922 T 1920 894" stroke-width="8" stroke-dasharray="2 20"/>
+      <path d="M520 1200 Q 760 1018 986 950 T 1510 880" stroke-width="10" stroke-dasharray="2 22"/>
+    </g>
+    <g stroke="#d9c4fa" opacity=".68">
+      <path d="M42 1200 Q 310 1078 598 1042 T 1030 1030" stroke-width="14" stroke-dasharray="3 26"/>
+      <path d="M264 1200 Q 474 1090 720 1052 T 1016 1044" stroke-width="9" stroke-dasharray="2 21"/>
+      <path d="M1280 1200 Q 1460 1088 1710 1052 T 1960 1048" stroke-width="12" stroke-dasharray="3 26"/>
+      <path d="M1018 1200 Q 1180 1102 1374 1070 T 1880 1012" stroke-width="9" stroke-dasharray="2 22"/>
+      <path d="M1536 1200 Q 1630 1120 1830 1086 T 1940 1082" stroke-width="8" stroke-dasharray="2 21"/>
+    </g>
+    <g stroke="#f1ddff" opacity=".5">
+      <path d="M-40 1174 Q 500 1024 958 988" stroke-width="6" stroke-dasharray="1.5 22"/>
+      <path d="M58 1190 Q 540 1052 1006 1008" stroke-width="5" stroke-dasharray="1.5 22"/>
+      <path d="M1250 1178 Q 1460 1066 1716 1028" stroke-width="6" stroke-dasharray="1.5 22"/>
+    </g>
+  </g>
+  <g fill="none" stroke-linecap="round" opacity=".28" stroke="#ffe6bb">
+    <path d="M-20 1014 Q 322 894 650 890 T 1152 912" stroke-width="2"/>
+    <path d="M40 964 Q 370 864 646 862" stroke-width="1.5"/>
+  </g>
+  <g fill="#242147" opacity=".72">
+    <path d="M0 1188 C 132 1140 262 1130 406 1144 L406 1200 0 1200Z"/>
+    <path d="M1920 1166 C 1800 1134 1702 1134 1594 1152 L1594 1200 1920 1200Z"/>
+  </g>
+</svg>
+

@@ -1,11 +1,12 @@
-import './assets/main.css'
-import Antd from 'ant-design-vue';
+import 'ant-design-vue/dist/reset.css';
+import './assets/main.css';
 
-import { createApp } from 'vue'
-import App from './App.vue'
-import { createPinia } from 'pinia'
-import './styles/index.less';
-const pinia = createPinia()
+import Antd from 'ant-design-vue';
+import { createApp } from 'vue';
+import { createPinia } from 'pinia';
+import App from './App.vue';
 
 const app = createApp(App);
-app.use(Antd).use(pinia).mount('#app');
+app.use(createPinia());
+app.use(Antd);
+app.mount('#app');

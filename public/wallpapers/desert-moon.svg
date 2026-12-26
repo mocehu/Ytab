@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice">
+  <title>沙丘月夜</title>
+  <defs>
+    <linearGradient id="desert-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#13152f"/>
+      <stop offset=".32" stop-color="#30254f"/>
+      <stop offset=".61" stop-color="#7c3f5e"/>
+      <stop offset=".83" stop-color="#d97661"/>
+      <stop offset="1" stop-color="#ffbb73"/>
+    </linearGradient>
+    <radialGradient id="desert-horizon-glow" cx=".34" cy=".72" r=".6">
+      <stop offset="0" stop-color="#ffc482" stop-opacity=".42"/>
+      <stop offset=".42" stop-color="#f4866a" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#653d67" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="desert-back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d77a69"/>
+      <stop offset=".63" stop-color="#8f4d68"/>
+      <stop offset="1" stop-color="#5a325d"/>
+    </linearGradient>
+    <linearGradient id="desert-mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#944b63"/>
+      <stop offset="1" stop-color="#3e2452"/>
+    </linearGradient>
+    <linearGradient id="desert-front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3c254f"/>
+      <stop offset="1" stop-color="#17152e"/>
+    </linearGradient>
+    <radialGradient id="moon-halo" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff2cf" stop-opacity=".5"/>
+      <stop offset=".35" stop-color="#ffe4ad" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#ffcf96" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="moon-cut">
+      <circle cx="1478" cy="264" r="88" fill="#fff"/>
+      <circle cx="1516" cy="238" r="80" fill="#000"/>
+    </mask>
+    <filter id="desert-glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1200" fill="url(#desert-sky)"/>
+  <rect width="1920" height="1200" fill="url(#desert-horizon-glow)"/>
+  <g fill="#ffedd9">
+    <circle cx="122" cy="112" r="2.1" opacity=".72"/>
+    <circle cx="302" cy="194" r="1.4" opacity=".54"/>
+    <circle cx="498" cy="92" r="2.2" opacity=".74"/>
+    <circle cx="702" cy="148" r="1.5" opacity=".57"/>
+    <circle cx="908" cy="76" r="2" opacity=".68"/>
+    <circle cx="1128" cy="150" r="1.5" opacity=".55"/>
+    <circle cx="1250" cy="91" r="1.8" opacity=".6"/>
+    <circle cx="1754" cy="104" r="2.1" opacity=".68"/>
+    <circle cx="1844" cy="204" r="1.4" opacity=".52"/>
+    <circle cx="1682" cy="376" r="1.8" opacity=".54"/>
+    <circle cx="662" cy="276" r="1.4" opacity=".45"/>
+    <circle cx="420" cy="320" r="1.5" opacity=".45"/>
+  </g>
+  <circle cx="1478" cy="264" r="220" fill="url(#moon-halo)"/>
+  <circle cx="1478" cy="264" r="88" fill="#ffe8b0" mask="url(#moon-cut)"/>
+  <g opacity=".36" fill="#ffe5bd">
+    <circle cx="856" cy="182" r="1.6"/>
+    <circle cx="1014" cy="304" r="1.4"/>
+    <circle cx="1140" cy="242" r="1.8"/>
+    <circle cx="770" cy="368" r="1.4"/>
+  </g>
+  <path d="M0 796 C 232 690 466 650 730 716 C 960 772 1204 736 1450 646 C 1644 576 1814 568 1920 594 L1920 1200 0 1200Z" fill="url(#desert-back)"/>
+  <path d="M1390 661 C 1560 590 1770 575 1920 594 L1920 604 C 1754 586 1590 618 1390 676Z" fill="#ffc68f" opacity=".46"/>
+  <path d="M0 934 C 262 812 508 794 764 858 C 1044 930 1284 844 1508 756 C 1670 692 1808 666 1920 680 L1920 1200 0 1200Z" fill="url(#desert-mid)"/>
+  <path d="M0 934 C 262 812 508 794 764 858 C 908 894 1052 888 1190 854 C 1034 896 876 904 720 864 C 478 802 242 834 0 966Z" fill="#ffb283" opacity=".32"/>
+  <path d="M0 1038 C 262 878 610 864 938 962 C 1214 1044 1490 988 1730 864 C 1820 818 1880 798 1920 790 L1920 1200 0 1200Z" fill="url(#desert-front)"/>
+  <path d="M0 1038 C 262 878 610 864 938 962 C 742 932 438 902 132 1012 C 84 1034 40 1050 0 1068Z" fill="#ffb486" opacity=".25"/>
+  <path d="M1730 864 C 1820 818 1880 798 1920 790 L1920 808 C 1836 832 1766 884 1668 936 C 1690 906 1710 884 1730 864Z" fill="#ffcba3" opacity=".28"/>
+  <path d="M0 1138 C 280 1012 524 976 760 1004 C 1010 1034 1254 1120 1502 1082 C 1678 1054 1800 978 1920 934 L1920 1200 0 1200Z" fill="#111128" opacity=".9"/>
+  <g fill="none" stroke="#f5b792" stroke-linecap="round" opacity=".2">
+    <path d="M84 1042 Q 328 926 606 922 T 1046 1022" stroke-width="3"/>
+    <path d="M146 1106 Q 390 1004 670 1014 T 1090 1088" stroke-width="2.5" opacity=".62"/>
+    <path d="M1176 1016 Q 1388 1060 1562 1020 T 1842 922" stroke-width="2.6"/>
+    <path d="M1252 1064 Q 1448 1092 1630 1034" stroke-width="2" opacity=".6"/>
+  </g>
+  <g fill="#131129" opacity=".9">
+    <path d="M0 1128 C 226 1052 482 982 746 1008 C 980 1032 1200 1090 1410 1084 L1410 1200 0 1200Z"/>
+  </g>
+  <g fill="none" stroke="#ffd5ac" stroke-width="2.4" stroke-linecap="round" opacity=".2">
+    <path d="M262 1170 Q 480 1090 696 1116 T 1114 1158"/>
+  </g>
+</svg>
+

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice">
+  <title>雪峰晨曦</title>
+  <defs>
+    <linearGradient id="dawn-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e2b56"/>
+      <stop offset=".3" stop-color="#5d5c91"/>
+      <stop offset=".59" stop-color="#d48fa1"/>
+      <stop offset=".82" stop-color="#ffc29e"/>
+      <stop offset="1" stop-color="#ffe4bd"/>
+    </linearGradient>
+    <radialGradient id="sun-glow" cx=".68" cy=".42" r=".56">
+      <stop offset="0" stop-color="#fff0cb" stop-opacity=".9"/>
+      <stop offset=".26" stop-color="#ffc997" stop-opacity=".5"/>
+      <stop offset=".62" stop-color="#ff9e8f" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#e58aa1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="far-peak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a48fb7"/>
+      <stop offset="1" stop-color="#7b6c9d"/>
+    </linearGradient>
+    <linearGradient id="near-peak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#433d70"/>
+      <stop offset="1" stop-color="#1c2348"/>
+    </linearGradient>
+    <linearGradient id="snow-wash" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3dd"/>
+      <stop offset="1" stop-color="#ffcad5" stop-opacity=".3"/>
+    </linearGradient>
+    <filter id="cloud-soft" x="-30%" y="-100%" width="160%" height="300%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1200" fill="url(#dawn-sky)"/>
+  <rect width="1920" height="1200" fill="url(#sun-glow)"/>
+  <g fill="#fff5e3">
+    <circle cx="105" cy="104" r="2" opacity=".78"/>
+    <circle cx="302" cy="68" r="1.4" opacity=".55"/>
+    <circle cx="520" cy="146" r="2.2" opacity=".65"/>
+    <circle cx="719" cy="76" r="1.4" opacity=".45"/>
+    <circle cx="960" cy="120" r="1.8" opacity=".5"/>
+    <circle cx="1670" cy="94" r="2" opacity=".62"/>
+    <circle cx="1812" cy="201" r="1.4" opacity=".42"/>
+  </g>
+  <g fill="#ffe1bd" opacity=".3" filter="url(#cloud-soft)">
+    <ellipse cx="362" cy="438" rx="340" ry="26"/>
+    <ellipse cx="1482" cy="338" rx="290" ry="22"/>
+    <ellipse cx="980" cy="488" rx="360" ry="20"/>
+  </g>
+  <circle cx="1316" cy="472" r="138" fill="#ffdfaa" opacity=".42" filter="url(#cloud-soft)"/>
+  <circle cx="1316" cy="472" r="92" fill="#fff0cb"/>
+  <path d="M0 808 L168 704 292 760 440 656 586 542 724 700 862 590 1002 728 1176 618 1310 728 1478 612 1626 748 1778 658 1920 748 L1920 1200 0 1200Z" fill="url(#far-peak)" opacity=".88"/>
+  <g fill="url(#snow-wash)" opacity=".78">
+    <path d="M586 542 L666 648 624 632 604 678 548 656 524 610Z"/>
+    <path d="M862 590 L926 656 894 644 880 676 850 648Z"/>
+    <path d="M1478 612 L1540 678 1508 666 1484 708 1452 670Z"/>
+  </g>
+  <path d="M0 962 L192 862 332 930 512 814 688 928 860 700 1016 848 1178 780 1380 932 1550 794 1718 912 1832 854 1920 900 L1920 1200 0 1200Z" fill="url(#near-peak)"/>
+  <g fill="#fce0dd" opacity=".88">
+    <path d="M860 700 L954 795 902 778 876 828 834 800 818 772Z"/>
+    <path d="M1550 794 L1626 858 1584 846 1556 892 1522 852Z"/>
+    <path d="M512 814 L592 874 550 862 530 900 498 848Z"/>
+  </g>
+  <path d="M0 1016 C 300 928 560 1014 870 963 S 1400 904 1652 971 S 1860 980 1920 950 L1920 1200 0 1200Z" fill="#121b3a"/>
+  <path d="M0 1084 C 320 1020 560 1082 880 1054 S 1420 1002 1920 1060 L1920 1200 0 1200Z" fill="#090f26"/>
+  <g fill="#080e21">
+    <path d="M146 1100 L196 1010 218 1044 244 972 270 1036 296 1000 340 1100Z"/>
+    <path d="M370 1108 L410 1038 432 1066 456 1008 480 1058 500 1034 536 1112Z"/>
+    <path d="M1668 1110 L1704 1030 1728 1064 1754 996 1782 1056 1804 1030 1848 1112Z"/>
+  </g>
+</svg>
+

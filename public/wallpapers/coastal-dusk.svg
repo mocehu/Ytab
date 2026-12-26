@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice">
+  <title>海岸暮色</title>
+  <defs>
+    <linearGradient id="dusk-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#191a4d"/>
+      <stop offset=".34" stop-color="#4d2f72"/>
+      <stop offset=".66" stop-color="#c95780"/>
+      <stop offset=".9" stop-color="#ffad80"/>
+      <stop offset="1" stop-color="#ffd28e"/>
+    </linearGradient>
+    <radialGradient id="dusk-sun-glow" cx=".69" cy=".6" r=".52">
+      <stop offset="0" stop-color="#ffe0a3" stop-opacity=".72"/>
+      <stop offset=".36" stop-color="#ffac83" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#a74e80" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="dusk-sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#794378"/>
+      <stop offset=".32" stop-color="#3d2c6b"/>
+      <stop offset="1" stop-color="#111536"/>
+    </linearGradient>
+    <linearGradient id="dusk-sand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3c2b67"/>
+      <stop offset="1" stop-color="#120f2e"/>
+    </linearGradient>
+    <filter id="dusk-blur" x="-40%" y="-200%" width="180%" height="500%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="dusk-soft" x="-30%" y="-160%" width="160%" height="420%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1200" fill="url(#dusk-sky)"/>
+  <rect width="1920" height="1200" fill="url(#dusk-sun-glow)"/>
+  <g fill="#ffe8db">
+    <circle cx="112" cy="94" r="2.2" opacity=".7"/>
+    <circle cx="308" cy="182" r="1.5" opacity=".52"/>
+    <circle cx="522" cy="78" r="2" opacity=".72"/>
+    <circle cx="760" cy="156" r="1.4" opacity=".48"/>
+    <circle cx="980" cy="68" r="2.3" opacity=".67"/>
+    <circle cx="1204" cy="156" r="1.4" opacity=".5"/>
+    <circle cx="1446" cy="82" r="1.8" opacity=".65"/>
+    <circle cx="1776" cy="124" r="1.6" opacity=".6"/>
+  </g>
+  <g fill="#ffc1b6" opacity=".24" filter="url(#dusk-blur)">
+    <ellipse cx="470" cy="493" rx="360" ry="24"/>
+    <ellipse cx="1360" cy="396" rx="380" ry="22"/>
+    <ellipse cx="920" cy="594" rx="470" ry="19"/>
+  </g>
+  <g fill="none" stroke="#ffc7c8" stroke-width="3" opacity=".18" filter="url(#dusk-soft)">
+    <path d="M120 528 Q 280 493 456 522 T 800 514"/>
+    <path d="M1080 548 Q 1220 512 1390 542 T 1820 520"/>
+    <path d="M286 610 Q 456 586 618 603 T 950 594"/>
+  </g>
+  <circle cx="1324" cy="694" r="164" fill="#ffd8a2" opacity=".25" filter="url(#dusk-blur)"/>
+  <circle cx="1324" cy="694" r="98" fill="#ffe1a8"/>
+  <g fill="#ffdba8" opacity=".46">
+    <rect x="1300" y="798" width="48" height="7" rx="3.5"/>
+    <rect x="1276" y="818" width="96" height="8" rx="4"/>
+    <rect x="1248" y="843" width="152" height="9" rx="4.5"/>
+    <rect x="1218" y="872" width="212" height="10" rx="5"/>
+    <rect x="1250" y="905" width="146" height="10" rx="5" opacity=".72"/>
+    <rect x="1198" y="941" width="252" height="12" rx="6" opacity=".55"/>
+    <rect x="1254" y="983" width="132" height="10" rx="5" opacity=".42"/>
+    <rect x="1180" y="1022" width="280" height="11" rx="5.5" opacity=".24"/>
+  </g>
+  <rect y="764" width="1920" height="436" fill="url(#dusk-sea)"/>
+  <g fill="none" stroke="#ffd0a6" stroke-linecap="round">
+    <path d="M1180 776 H1470" stroke-width="2" opacity=".45"/>
+    <path d="M1140 792 H1512" stroke-width="2" opacity=".24"/>
+    <path d="M1090 812 H1560" stroke-width="1.5" opacity=".18"/>
+    <path d="M960 854 H1690" stroke-width="1.5" opacity=".12"/>
+    <path d="M360 832 Q 470 822 590 832 T 842 832" stroke="#b888dc" opacity=".18"/>
+    <path d="M120 902 Q 240 890 412 902 T 742 900" stroke="#a28bd5" opacity=".12"/>
+    <path d="M900 970 Q 1060 958 1230 972 T 1590 970" stroke="#a28bd5" opacity=".13"/>
+    <path d="M350 1006 Q 510 994 688 1008 T 1100 1004" stroke="#8e7dc9" opacity=".1"/>
+  </g>
+  <path d="M0 799 Q 160 766 332 786 T 658 780 L 742 801 L0 828Z" fill="#241e50" opacity=".88"/>
+  <path d="M0 891 C 138 818 312 806 464 844 C 612 880 680 968 814 1018 C 622 1044 366 1088 0 1200Z" fill="url(#dusk-sand)"/>
+  <path d="M0 1014 C 184 944 348 932 482 962 C 358 974 196 1026 74 1082 L0 1122Z" fill="#513b7d" opacity=".3"/>
+  <g fill="#0e0e29">
+    <path d="M1548 1200 L1628 1080 1692 1016 1746 1016 1812 930 1862 862 1920 832 L1920 1200Z"/>
+  </g>
+  <path d="M1718 964 L1746 1016 1784 1002 1800 932 1764 900Z" fill="#372a64"/>
+  <g fill="none" stroke="#0b0c25" stroke-linecap="round">
+    <path d="M1338 1004 Q 1394 900 1372 814" stroke-width="4"/>
+    <path d="M1360 894 Q 1304 854 1282 810 M1364 858 Q 1410 814 1452 790 M1358 916 Q 1434 878 1480 862" stroke-width="3"/>
+  </g>
+</svg>
+

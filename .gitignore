@@ -21,6 +21,11 @@ coverage
 # Editor directories and files
 .vscode
 .idea
+.agents/
+.mimosa/
+.zcode/
+.playwright-cli/
+skills-lock.json
 *.suo
 *.ntvs*
 *.njsproj
