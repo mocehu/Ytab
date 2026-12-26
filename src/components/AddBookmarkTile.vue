@@ -78,13 +78,14 @@ function handleClick(event) {
 }
 
 .add-tile-plus {
-  width: 26cqw;
-  height: 26cqw;
-  padding: 12cqw;
-  box-sizing: content-box;
+  display: grid;
+  place-items: center;
+  width: 50cqw;
+  height: 50cqw;
   border-radius: 50%;
   color: var(--accent-ink, var(--accent));
   background: color-mix(in srgb, var(--accent) 11%, transparent);
+  font-size: 26cqw;
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, background-color 0.2s ease;
 }
 

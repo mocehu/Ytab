@@ -22,7 +22,7 @@
           :aria-expanded="results.length > 0"
           aria-controls="local-search-results"
           :aria-activedescendant="results.length ? `local-search-option-${activeIndex}` : undefined"
-          placeholder="搜索书签、网址或文件夹…"
+          placeholder="搜索书签、网址、桌面或文件夹…"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -35,9 +35,7 @@
       </div>
 
       <div class="palette-meta">
-        <span>{{ query.trim() ? `找到 ${results.length} 个匹配` : '最近添加' }}</span>
-        <span v-if="query.trim()" class="palette-meta-local"><ThunderboltOutlined /> 即时本地匹配</span>
-        <span v-else class="palette-meta-local">按添加时间排序</span>
+        {{ query.trim() ? `找到 ${results.length} 个匹配` : '最近添加' }}
       </div>
 
       <div
@@ -63,8 +61,9 @@
           <span class="result-copy">
             <span class="result-name">{{ bookmark.name }}</span>
             <span class="result-url">{{ prettyUrl(bookmark.url) }}</span>
+            <span class="result-location">{{ desktop.locationFor(bookmark) }}</span>
           </span>
-          <span class="result-group">{{ groupName(bookmark) }}</span>
+          <span class="result-group" :title="desktop.locationFor(bookmark)">{{ desktop.locationFor(bookmark) }}</span>
           <span class="result-actions">
             <button
               type="button"
@@ -107,7 +106,7 @@
           <button type="button" class="palette-text-button" @click="clearQuery">清除关键词</button>
         </template>
         <template v-else>
-          <strong>还没有本地书签</strong>
+          <strong>还没有书签</strong>
           <p>回到桌面，点「添加书签」或文件夹右上角的「+」添加第一个书签吧。</p>
         </template>
       </div>
@@ -116,7 +115,6 @@
         <span class="palette-shortcut"><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
         <span class="palette-shortcut"><kbd>Enter</kbd> 打开</span>
         <span class="palette-shortcut"><kbd>Esc</kbd> 关闭</span>
-        <span class="palette-private"><LockOutlined /> 只搜索保存在此设备的书签</span>
       </div>
     </div>
   </a-modal>
@@ -129,13 +127,12 @@ import {
   CloseCircleFilled,
   DeleteOutlined,
   EditOutlined,
-  LockOutlined,
   SearchOutlined,
-  ThunderboltOutlined,
 } from '@ant-design/icons-vue';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import useDataStore from '@/stores/modules/data';
 import useDesktopStore from '@/stores/modules/desktop';
+import useDockStore from '@/stores/modules/dock';
 import { openUrl } from '@/utils/link';
 
 const props = defineProps({
@@ -145,6 +142,7 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'edit']);
 const data = useDataStore();
 const desktop = useDesktopStore();
+const dock = useDockStore();
 
 const query = ref('');
 const activeIndex = ref(0);
@@ -158,7 +156,7 @@ const visible = computed({
 
 const results = computed(() => {
   const keyword = query.value.trim();
-  if (keyword) return data.searchBookmarks(keyword);
+  if (keyword) return data.searchBookmarks(keyword, desktop.locationFor);
   return [...data.urls]
     .sort((a, b) => {
       const byTime = String(b.created_at || '').localeCompare(String(a.created_at || ''));
@@ -200,10 +198,6 @@ function prettyUrl(value) {
   return String(value || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '');
 }
 
-function groupName(bookmark) {
-  if (bookmark.group_id == null) return '桌面';
-  return data.groupById.get(Number(bookmark.group_id))?.name || '桌面';
-}
 
 function focusInput() {
   nextTick(() => inputRef.value?.focus());
@@ -216,6 +210,7 @@ function clearQuery() {
 
 function openBookmark(bookmark) {
   openUrl(bookmark.url);
+  dock.recordOpen(bookmark);
   visible.value = false;
 }
 
@@ -339,28 +334,11 @@ function onModalKeydown(event) {
 }
 
 .palette-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   padding: 15px 24px 8px;
   color: var(--muted);
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.035em;
-}
-
-.palette-meta-local {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--faint);
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
-.palette-meta-local :deep(.anticon) {
-  color: var(--accent);
 }
 
 .palette-results {
@@ -413,9 +391,11 @@ function onModalKeydown(event) {
   white-space: nowrap;
 }
 
+.result-location { display: none; }
+
 .result-group {
   flex: 0 1 auto;
-  max-width: 112px;
+  max-width: 190px;
   overflow: hidden;
   padding: 3px 9px;
   border-radius: 99px;
@@ -550,19 +530,6 @@ function onModalKeydown(event) {
   line-height: 1;
 }
 
-.palette-private {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-  color: var(--faint);
-  white-space: nowrap;
-}
-
-.palette-private :deep(.anticon) {
-  color: var(--success);
-}
-
 @media (pointer: coarse), (max-width: 600px) {
   .result-actions {
     width: auto;
@@ -583,8 +550,14 @@ function onModalKeydown(event) {
 }
 
 @media (max-width: 600px) {
-  .result-group {
-    display: none;
+  .result-group { display: none; }
+  .result-location {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .palette-search {
@@ -599,12 +572,6 @@ function onModalKeydown(event) {
   .palette-meta {
     padding-left: 18px;
     padding-right: 18px;
-  }
-
-  .palette-private {
-    width: 100%;
-    margin-left: 0;
-    padding-top: 3px;
   }
 }
 </style>

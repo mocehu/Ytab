@@ -24,11 +24,13 @@ import useDataStore from '@/stores/modules/data';
 import useThemeStore from '@/stores/modules/theme';
 import useGridStore from '@/stores/modules/grid';
 import useDesktopStore from '@/stores/modules/desktop';
+import useDockStore from '@/stores/modules/dock';
 
 const dataStore = useDataStore();
 const themeStore = useThemeStore();
 const gridStore = useGridStore();
 const desktopStore = useDesktopStore();
+const dockStore = useDockStore();
 
 const ready = ref(false);
 const fatalError = ref('');
@@ -47,6 +49,7 @@ async function bootstrap() {
     await themeStore.init();
     await gridStore.init();
     await desktopStore.init();
+    await dockStore.init();
     ready.value = true;
   } catch (error) {
     console.error('Y-Tab 初始化失败：', error);

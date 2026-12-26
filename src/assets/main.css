@@ -35,20 +35,23 @@
   --grid-outer: 24px;
   --grid-short: 84px;
   --grid-long: 192px;
-  --ui-radius: 20px;
+  --ui-radius: 30px;
   --ui-blur: 24px;
-  --ui-corner-shape: superellipse(2.12);
+  --ui-corner-shape: superellipse(1.54);
   --radius-widget: var(--ui-radius);
-  --settings-width: clamp(380px, 35vw, 480px);
-  --settings-height: calc(100dvh - 24px);
+  --settings-width: clamp(680px, 52vw, 820px);
+  --settings-height: min(78dvh, 760px);
+  /* Dock 挂载在 body，页脚与它共用边距和内边距。 */
+  --dock-bottom: max(12px, env(safe-area-inset-bottom));
+  --dock-padding: 12px;
   --radius-menu: 16px;
   --radius-menu-item: calc(var(--radius-menu) - 6px);
   --radius-modal: 24px;
   --radius-control: 14px;
   --radius-chip: 11px;
   --radius-panel: 20px;
-  /* 子项与圆角滑杆同向变化；默认 20px 时保留原有比例。 */
-  --radius-child-delta: calc(var(--ui-radius) - 20px);
+  /* 子项与圆角滑杆同向变化；默认 30px 时保留原有比例。 */
+  --radius-child-delta: calc(var(--ui-radius) - 30px);
   --glass-blur: blur(var(--ui-blur)) saturate(140%);
   --glass-blur-light: blur(calc(var(--ui-blur) * 0.6)) saturate(125%);
   --panel-glass: color-mix(in srgb, var(--modal-bg) 90%, transparent);
@@ -154,7 +157,7 @@ input:focus-visible,
 @media (max-width: 840px) {
   :root {
     --settings-width: calc(100% - 24px);
-    --settings-height: 52dvh;
+    --settings-height: min(74dvh, 560px);
   }
 }
 
@@ -165,11 +168,11 @@ body > .ytab-drag-preview {
   filter: drop-shadow(0 8px 12px rgb(0 0 0 / 20%));
 }
 
-.hide-labels .widget-stage .desktop-copy {
+.hide-labels :is(.desktop-grid, .top-sites) .desktop-copy {
   display: none;
 }
 
-.has-photo .widget-stage .desktop-copy {
+.has-photo .desktop-grid .desktop-copy {
   background: var(--panel-glass);
   border-radius: var(--radius-chip);
   padding-inline: 5px;
@@ -364,14 +367,6 @@ html.dark {
   letter-spacing: -0.02em;
 }
 
-.modal-heading-desc {
-  display: block;
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 400;
-}
-
 /* 弹层内的输入控件使用柔和表面，深浅主题共用 */
 .modal-field-label {
   display: flex;
@@ -400,6 +395,7 @@ html.dark {
 .ytab-modal .ant-select-selector,
 .ytab-modal .ant-input-number {
   font-size: 14px;
+  border-radius: var(--radius-control);
 }
 
 .ytab-modal .ant-input-affix-wrapper {
@@ -415,10 +411,11 @@ html.dark {
 
 .ytab-modal .ant-input-affix-wrapper > input.ant-input {
   background: transparent;
+  border-radius: inherit;
 }
 
 .ytab-modal .ant-btn {
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-control);
   box-shadow: none;
   font-weight: 500;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;

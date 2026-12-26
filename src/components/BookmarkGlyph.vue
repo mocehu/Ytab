@@ -29,12 +29,14 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { resolveSiteIcon, siteIconHint } from '@/utils/favicon';
+import { forgetSiteIcon, resolveSiteIcon, siteIconHint } from '@/utils/favicon';
 import { normalizeIconMode, normalizeIconText, normalizeLocalIcon } from '@/utils/link';
 
 const props = defineProps({
   bookmark: { type: Object, default: () => ({}) },
   size: { type: Number, default: 32 },
+  // 扩展的本地图标只走浏览器缓存，失败时直接显示文字。
+  localFavicon: { type: String, default: '' },
   /** 在编辑器中预览尚未保存的自定义图标时传入。 */
   previewSrc: { type: String, default: '' },
   /** 作为卡片封面时铺满父容器，由父容器负责圆角裁切。 */
@@ -45,9 +47,10 @@ const failed = ref(false);
 const remote = ref('');
 let requestId = 0;
 
-const mode = computed(() => normalizeIconMode(props.bookmark?.icon_mode, props.bookmark?.icon));
+const mode = computed(() => props.localFavicon ? 'favicon' : normalizeIconMode(props.bookmark?.icon_mode, props.bookmark?.icon));
 const localSrc = computed(() => normalizeLocalIcon(props.previewSrc || props.bookmark?.icon));
 const src = computed(() => {
+  if (props.localFavicon) return props.localFavicon;
   if (mode.value === 'custom') return localSrc.value;
   if (mode.value === 'favicon') return remote.value;
   return '';
@@ -57,6 +60,7 @@ const showImage = computed(() => Boolean(src.value) && !failed.value);
 function handleError() {
   if (mode.value === 'favicon' && remote.value) {
     // 网站图标已加载后失效（例如网站重启）：保留 favicon 状态，退回文字。
+    forgetSiteIcon(props.bookmark?.url, props.bookmark?.site_icon);
     failed.value = true;
     return;
   }
@@ -64,11 +68,11 @@ function handleError() {
 }
 
 watch(
-  [() => props.bookmark?.url, mode, localSrc, () => siteIconHint(props.bookmark?.url, props.bookmark?.site_icon)],
+  [() => props.bookmark?.url, mode, localSrc, () => props.localFavicon, () => siteIconHint(props.bookmark?.url, props.bookmark?.site_icon)],
   async ([url, nextMode], previous, onCleanup) => {
     failed.value = false;
     const current = (requestId += 1);
-    if (nextMode !== 'favicon') {
+    if (props.localFavicon || nextMode !== 'favicon') {
       remote.value = '';
       return;
     }
@@ -94,7 +98,7 @@ async function loadIcon(url, current) {
   failed.value = !resolved;
 }
 
-const loading = computed(() => mode.value === 'favicon' && !remote.value && !failed.value && Boolean(props.bookmark?.url));
+const loading = computed(() => mode.value === 'favicon' && !src.value && !failed.value && Boolean(props.bookmark?.url));
 const letter = computed(() => {
   const custom = normalizeIconText(props.bookmark?.icon_text);
   if (custom) return custom;

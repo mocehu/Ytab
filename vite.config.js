@@ -2,12 +2,17 @@ import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { VitePWA } from 'vite-plugin-pwa';
+import { extensionAssets, extensionDownload } from './scripts/extensionDownload.js'
+// 使用插件提供的 CommonJS 入口，避免 Node 22 加载 ESM 包时无法调用 workbox-build。
+import { VitePWA } from 'vite-plugin-pwa/dist/index.cjs';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Chrome 扩展通过 chrome://newtab 加载页面，扩展包内资源需要使用相对路径。
+  base: mode === 'extension' ? './' : '/',
   plugins: [
     vue(),
-    VitePWA({
+    mode === 'extension' ? extensionAssets() : extensionDownload(),
+    ...(mode === 'extension' ? [] : [VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'icon.svg'],
       manifest: {
@@ -44,13 +49,49 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}', 'landing/*.webp'],
+        globIgnores: ['screenshots/**'],
+        // 页面加载失败后主动淘汰不透明图标响应；见 public/icon-cache-control.js。
+        // 相对路径随部署目录（例如 GitHub Pages 的 /Ytab/）解析，不能指向站点根目录。
+        importScripts: ['icon-cache-control.js'],
+        runtimeCaching: [
+          {
+            // 图标接口响应跨域且通常不提供 CORS，交给 Service Worker 缓存原始响应；
+            // 页面仍以普通 <img> 加载，无需读取响应内容。
+            urlPattern: /^https:\/\/(?:a\.favicon\.im\/|icon\.horse\/|icons\.duckduckgo\.com\/ip3\/|www\.google\.com\/s2\/favicons(?:\?|$)|t\d+\.gstatic\.com\/faviconV2(?:\?|$))/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ytab-site-icons-v1',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 300,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
+              },
+            },
+          },
+        ],
       }
-    })
+    })]),
   ],
+  build: {
+    copyPublicDir: mode !== 'extension',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('ant-design-vue')) return 'antd';
+          if (id.includes('@ant-design/icons-vue')) return 'antd-icons';
+          if (id.includes('vue-draggable-plus')) return 'drag';
+          if (id.includes('/pinia/') || id.includes('/vue/')) return 'vue';
+          if (id.includes('/idb/')) return 'idb';
+          return 'vendor';
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }
   }
-})
+}))

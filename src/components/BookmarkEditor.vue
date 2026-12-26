@@ -15,10 +15,7 @@
     <template #title>
       <div class="modal-heading">
         <span class="modal-heading-icon"><LinkOutlined /></span>
-        <span>
-          <span class="modal-heading-title">{{ isEdit ? '编辑书签' : '添加书签' }}</span>
-          <span class="modal-heading-desc">{{ isEdit ? '更新后将立即同步到桌面网格' : '为你的本地桌面添加一个快捷入口' }}</span>
-        </span>
+        <span class="modal-heading-title">{{ isEdit ? '编辑书签' : '添加书签' }}</span>
       </div>
     </template>
 
@@ -31,7 +28,6 @@
         <a-input
           id="bookmark-url"
           v-model:value="form.url"
-          size="large"
           placeholder="example.com 或 https://example.com"
           allow-clear
           :status="errors.url ? 'error' : ''"
@@ -51,7 +47,6 @@
         <a-input
           id="bookmark-name"
           v-model:value="form.name"
-          size="large"
           placeholder="例如：设计灵感"
           :maxlength="120"
           allow-clear
@@ -65,7 +60,7 @@
       <div class="editor-field">
         <span class="modal-field-label">
           <span>保存位置</span>
-          <span class="modal-field-hint">文件夹就是书签的分类</span>
+          <span class="modal-field-hint">选择桌面和文件夹</span>
         </span>
         <div class="location-row">
           <span class="location-icon" aria-hidden="true">
@@ -73,26 +68,19 @@
             <DesktopOutlined v-else />
           </span>
           <div class="location-copy">
-            <strong>{{ targetFolder ? targetFolder.name : '桌面' }}</strong>
-            <small>
-              {{
-                targetFolder
-                  ? '保存后会归入这个文件夹，文件夹内的书签默认只显示图标。'
-                  : '保存后会作为一张书签卡片直接摆在桌面上。'
-              }}
-            </small>
+            <select v-model="form.pageId" aria-label="保存到桌面" @change="form.group_id = null">
+              <option v-for="page in desktop.pages" :key="page.id" :value="page.id">{{ page.name }}</option>
+            </select>
+            <select v-model="form.group_id" aria-label="保存到文件夹">
+              <option :value="null">直接放在桌面</option>
+              <option v-for="group in folders" :key="group.id" :value="group.id">{{ group.name }}</option>
+            </select>
           </div>
-          <a-button v-if="targetFolder" size="small" type="text" @click="form.group_id = null">
-            改放桌面
-          </a-button>
         </div>
       </div>
 
       <div class="editor-field">
-        <span class="modal-field-label">
-          <span>卡片图标</span>
-          <span class="modal-field-hint">默认使用网站 favicon</span>
-        </span>
+        <span class="modal-field-label">卡片图标</span>
         <div class="icon-row">
           <div class="icon-preview" :class="`preview-mode-${form.icon_mode}`">
             <BookmarkGlyph :bookmark="previewBookmark" :size="58" />
@@ -132,15 +120,13 @@
           </div>
 
           <template v-if="form.icon_mode === 'favicon'">
-            <p class="icon-desc">自动获取书签网站的 favicon，图标铺满卡片。无法获取时回退到首字母图标。</p>
             <div class="icon-mode-note">
               <GlobalOutlined />
-              <span>需要联网获取网站 favicon；不会上传你的书签数据。</span>
+              <span>获取图标时会向图标服务发送域名。</span>
             </div>
           </template>
 
           <template v-else-if="form.icon_mode === 'text'">
-            <p class="icon-desc">使用自定义文字或名称首字母，适合没有 favicon 的网站。</p>
             <div class="icon-text-row">
               <a-input
                 v-model:value="form.icon_text"
@@ -155,7 +141,6 @@
           </template>
 
           <template v-else>
-            <p class="icon-desc">上传图片或 SVG，图标将原始铺满卡片，不添加内边距或留白。</p>
             <div class="icon-actions">
               <a-upload
                 :show-upload-list="false"
@@ -176,7 +161,7 @@
         </div>
       </div>
 
-      <p class="local-note"><LockOutlined /> 留空名称时尝试读取网页，失败后向元数据服务发送不含查询参数和片段的公开网址。网站图标服务仅接收域名。</p>
+      <p class="local-note"><LockOutlined /> 名称留空时，若无法读取网页标题，会向元数据服务发送去除查询参数和片段的公开网址。</p>
     </div>
   </a-modal>
 </template>
@@ -198,6 +183,8 @@ import {
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import { usePageTitle } from '@/composables/usePageTitle';
 import useDataStore from '@/stores/modules/data';
+import useDesktopStore from '@/stores/modules/desktop';
+import { pageGroupIds } from '@/utils/bookmarkPlan';
 import {
   normalizeIconMode,
   normalizeIconText,
@@ -214,12 +201,14 @@ const props = defineProps({
 
 const emit = defineEmits(['update:open', 'saved']);
 const data = useDataStore();
+const desktop = useDesktopStore();
 
 const saving = ref(false);
 const form = reactive({
   url: '',
   name: '',
   group_id: null,
+  pageId: '',
   icon: '',
   icon_mode: 'favicon',
   icon_text: '',
@@ -233,6 +222,11 @@ const visible = computed({
 
 const isEdit = computed(() => Boolean(props.bookmark?.id));
 const targetFolder = computed(() => data.groupById.get(Number(form.group_id)) || null);
+const folders = computed(() => {
+  const page = desktop.pages.find((item) => item.id === form.pageId);
+  if (!page) return [];
+  return [...pageGroupIds(page)].map((id) => data.groupById.get(id)).filter(Boolean);
+});
 
 const iconSrc = computed(() => normalizeLocalIcon(form.icon));
 
@@ -259,6 +253,7 @@ function setIconMode(mode) {
 function resetForm() {
   errors.url = '';
   const bookmark = props.bookmark;
+  form.pageId = desktop.pageFor(bookmark || { group_id: props.targetGroupId }).id;
   if (bookmark?.id) {
     form.url = bookmark.url || '';
     form.name = bookmark.name || '';
@@ -341,7 +336,7 @@ async function handleSave() {
       ? await data.updateBookmark(props.bookmark.id, payload)
       : await data.addBookmark(payload);
     message.success(isEdit.value ? '书签已更新' : '书签已添加');
-    emit('saved', { bookmark: saved, isNew: !isEdit.value });
+    emit('saved', { bookmark: saved, pageId: form.pageId, changedGroup: props.bookmark?.group_id !== saved.group_id });
     visible.value = false;
   } catch (error) {
     message.error(error?.message || '保存书签失败，请重试');
@@ -359,7 +354,7 @@ function handleCancel() {
 .editor-form {
   display: flex;
   flex-direction: column;
-  gap: 17px;
+  gap: 16px;
 }
 
 .editor-field {
@@ -411,30 +406,28 @@ function handleCancel() {
 .location-copy {
   display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 8px;
   min-width: 0;
 }
-
-.location-copy strong {
+.location-copy select {
+  flex: 1 1 130px;
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: var(--radius-control);
+  background: var(--surface-solid);
   color: var(--text);
-  font-size: 12.5px;
-  font-weight: 650;
-}
-
-.location-copy small {
-  color: var(--muted);
-  font-size: 10.5px;
-  line-height: 1.5;
+  border: 1px solid var(--border);
+  font-size: 13px;
 }
 
 .icon-row {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 14px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-control);
   background: var(--soft-fill);
 }
 
@@ -442,11 +435,15 @@ function handleCancel() {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 76px;
-  height: 76px;
+  padding: 6px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
+  border-radius: calc(var(--radius-chip) + 7px);
   background: rgba(var(--accent-rgb), 0.07);
+}
+
+.icon-preview :deep(.bookmark-glyph) {
+  border-radius: var(--radius-chip);
+  corner-shape: round;
 }
 
 .icon-copy {
@@ -460,7 +457,7 @@ function handleCancel() {
   max-width: 100%;
   padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: var(--soft-fill);
 }
 
@@ -471,7 +468,7 @@ function handleCancel() {
   min-height: 28px;
   padding: 5px 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   color: var(--muted);
   background: transparent;
   font-family: inherit;
@@ -501,11 +498,8 @@ function handleCancel() {
   outline-offset: 1px;
 }
 
-.icon-desc {
-  margin: 8px 0 7px;
-  color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.55;
+.icon-mode-tabs + * {
+  margin-top: 8px;
 }
 
 .icon-mode-note {
@@ -554,7 +548,7 @@ function handleCancel() {
 
 .icon-text-row :deep(.ant-input-affix-wrapper) {
   width: 112px;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
 }
 
 .local-note {
@@ -576,6 +570,7 @@ function handleCancel() {
 @media (max-width: 560px) {
   .icon-row {
     flex-direction: column;
+    align-items: flex-start;
   }
 }
 </style>

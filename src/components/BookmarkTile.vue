@@ -4,38 +4,46 @@
     ref="rootRef"
     class="tile-item"
     :class="{
-      'is-editing': desktop.editMode,
+      'is-editing': editing,
       'is-selected': selected,
+      'is-group-source': groupSource,
       'is-menu-open': menuOpen,
-      'is-drop-target': desktop.dropTargetId === widget.id,
+      'is-drop-target': widget && desktop.dropTargetId === widget.id,
     }"
     :style="{ '--widget-index': index }"
     :data-bookmark-id="bookmark?.id"
-    :data-widget-id="widget.id"
-    data-widget-type="bookmark"
+    :data-widget-id="widget?.id"
+    :data-widget-type="widget ? 'bookmark' : undefined"
     @contextmenu.prevent.stop="openContextMenu"
   >
     <div class="tile-surface" :style="theme.iconCardStyle">
       <a
         class="tile-link has-cover-icon"
-        :href="desktop.editMode ? undefined : bookmark.url"
-        :role="desktop.editMode ? 'checkbox' : undefined"
-        :aria-checked="desktop.editMode ? selected : undefined"
+        :href="editing ? undefined : bookmark.url"
+        :role="editing ? 'checkbox' : undefined"
+        :aria-checked="editing ? selected : undefined"
         tabindex="0"
         @keydown.space="onSelectKey"
         @keydown.enter="onSelectKey"
         target="_blank"
         rel="noopener noreferrer"
         draggable="false"
-        :title="`${bookmark.name}\n${bookmark.url}`"
-        :aria-label="(desktop.editMode ? '选择 ' : '打开 ') + bookmark.name"
+        :title="tileTitle"
+        :aria-label="(editing ? '选择 ' : '打开 ') + bookmark.name"
         @click="onLinkClick"
       >
-        <BookmarkGlyph :bookmark="bookmark" :size="84" fill />
-        <span v-if="desktop.editMode" class="tile-check" aria-hidden="true">{{ selected ? '✓' : '' }}</span>
+        <BookmarkGlyph
+          :bookmark="bookmark"
+          :local-favicon="shortcut?.icon"
+          :size="iconSize"
+          :fill="coverIcon"
+        />
+        <slot name="badge" />
+        <span v-if="editing" class="tile-check" aria-hidden="true">{{ selected ? '✓' : '' }}</span>
       </a>
 
       <span
+        v-if="widget"
         class="widget-drag-handle tile-drag-handle"
         title="按住拖动排序；拖到文件夹可加入，拖到另一枚书签可新建文件夹"
         aria-hidden="true"
@@ -50,8 +58,8 @@
         :class="{ 'is-open': menuOpen }"
         :aria-expanded="menuOpen"
         aria-haspopup="menu"
-        :aria-label="`${bookmark.name} 的书签设置`"
-        title="书签设置"
+        :aria-label="menuLabel"
+        :title="shortcut ? '管理常用网站' : '书签设置'"
         @click.stop="toggleMenu"
       >
         <EllipsisOutlined />
@@ -72,74 +80,41 @@
       {{ bookmark.name }}
     </a>
 
-    <Transition name="tile-menu-pop">
-      <div
-        v-if="menuOpen"
-        ref="menuRef"
-        class="tile-menu"
-        :class="[`align-${menuAlign}`, { 'is-context': menuPosition }]"
-        :style="menuPosition ? { position: 'fixed', left: `${menuPosition.left}px`, top: `${menuPosition.top}px`, right: 'auto' } : null"
-        role="menu"
-        :aria-label="`${bookmark.name} 的书签设置`"
-        @click.stop
-        @keydown="onMenuKeydown"
-      >
-        <div class="tile-menu-caption">
-          <span>{{ bookmark.name }}</span>
-        </div>
-
-        <button type="button" role="menuitem" class="tile-menu-item" @click="handleEdit">
-          <EditOutlined class="menu-leading" />
-          <span>编辑书签</span>
-        </button>
-
-        <div class="tile-menu-divider"></div>
-        <div class="tile-menu-label">移入文件夹</div>
-        <div class="tile-folder-list">
-          <button
-            v-for="folder in data.groups"
-            :key="folder.id"
-            type="button"
-            role="menuitem"
-            class="tile-folder-option"
-            :title="`把「${bookmark.name}」放进「${folder.name}」`"
-            @click="moveToFolder(folder.id)"
-          >
-            <FolderOutlined class="menu-leading" />
-            <span class="tile-folder-name">{{ folder.name }}</span>
-            <small>{{ countFor(folder.id) }}</small>
-          </button>
-          <p v-if="!data.groups.length" class="tile-folder-empty">还没有文件夹，先在桌面新建一个。</p>
-        </div>
-
-        <div class="tile-menu-divider"></div>
-        <button type="button" role="menuitem" class="tile-menu-item is-danger" @click="handleDelete">
-          <DeleteOutlined class="menu-leading" />
-          <span>删除书签</span>
-        </button>
-      </div>
-    </Transition>
+    <BookmarkActionMenu
+      ref="menuComponentRef"
+      :open="menuOpen"
+      :bookmark="bookmark"
+      :actions="actions"
+      :label="menuLabel"
+      :position="menuPosition"
+      :align="menuAlign"
+      @update:open="setMenuOpen"
+      @edit="emit('edit', $event)"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { Modal, message } from 'ant-design-vue';
-import {
-  DeleteOutlined,
-  EditOutlined,
-  EllipsisOutlined,
-  FolderOutlined,
-  HolderOutlined,
-} from '@ant-design/icons-vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { EllipsisOutlined, HolderOutlined } from '@ant-design/icons-vue';
+import BookmarkActionMenu from '@/components/BookmarkActionMenu.vue';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import useDataStore from '@/stores/modules/data';
 import useDesktopStore from '@/stores/modules/desktop';
 import useThemeStore from '@/stores/modules/theme';
+import useDockStore from '@/stores/modules/dock';
 
 const props = defineProps({
-  widget: { type: Object, required: true },
+  widget: { type: Object, default: null },
+  // 浏览器推荐只复用卡片外观和菜单，不参与桌面排序、选择或 Dock 计数。
+  shortcut: { type: Object, default: null },
+  actions: { type: Array, default: null },
+  // 文件夹内的快捷入口使用小图标，桌面书签默认仍铺满卡片。
+  iconSize: { type: Number, default: 84 },
+  coverIcon: { type: Boolean, default: true },
   selected: Boolean,
+  selectedCount: { type: Number, default: 0 },
+  groupSource: Boolean,
   index: { type: Number, default: 0 },
 });
 const emit = defineEmits(['edit', 'select']);
@@ -147,29 +122,37 @@ const emit = defineEmits(['edit', 'select']);
 const data = useDataStore();
 const desktop = useDesktopStore();
 const theme = useThemeStore();
+const dock = useDockStore();
 
 const rootRef = ref(null);
 const menuButtonRef = ref(null);
-const menuRef = ref(null);
+const menuComponentRef = ref(null);
 const menuOpen = ref(false);
 const menuAlign = ref('left');
 const menuPosition = ref(null);
 
-const bookmark = computed(
-  () => data.urls.find((entry) => Number(entry.id) === Number(props.widget.urlId)) || null,
-);
-function countFor(groupId) {
-  return (data.urlsByGroup[Number(groupId)] || []).length;
-}
-
+const editing = computed(() => Boolean(props.widget) && desktop.editMode);
+const bookmark = computed(() => props.shortcut
+  || data.urls.find((entry) => Number(entry.id) === Number(props.widget?.urlId)));
+const menuLabel = computed(() => props.shortcut
+  ? `管理常用网站「${bookmark.value.name}」`
+  : `${bookmark.value?.name} 的书签设置`);
+const tileTitle = computed(() => {
+  if (props.groupSource) {
+    return `按住拖动，将已选的 ${props.selectedCount} 个书签一起移入文件夹\n${bookmark.value?.url || ''}`;
+  }
+  return `${bookmark.value?.name || ''}\n${bookmark.value?.url || ''}`;
+});
 function onSelectKey(event) {
-  if (desktop.editMode && !event.repeat) onLinkClick(event);
+  if (editing.value && !event.repeat) onLinkClick(event);
 }
 
 function onLinkClick(event) {
-  if (desktop.editMode) {
+  if (editing.value) {
     event.preventDefault();
     emit('select', props.widget.urlId);
+  } else if (props.widget) {
+    dock.recordOpen(bookmark.value);
   }
 }
 
@@ -178,63 +161,47 @@ function toggleMenu() {
     closeMenu();
     return;
   }
-  menuPosition.value = null;
-  {
-    const rect = rootRef.value?.getBoundingClientRect();
-    if (rect) {
-      const gap = 14;
-      menuAlign.value = window.innerWidth - rect.left - gap >= 220 ? 'left' : 'right';
-    }
+  const rect = rootRef.value?.getBoundingClientRect();
+  if (rect) {
+    menuAlign.value = window.innerWidth - rect.left - 14 >= 220 ? 'left' : 'right';
+    menuPosition.value = {
+      left: menuAlign.value === 'left' ? rect.left : rect.right - 220,
+      top: rect.bottom + 22,
+    };
   }
   menuOpen.value = true;
-  if (menuOpen.value) {
-    nextTick(() => menuRef.value?.querySelector('button')?.focus({ preventScroll: true }));
-  }
 }
 
 function closeMenu() {
   if (!menuOpen.value) return;
   menuOpen.value = false;
-  menuPosition.value = null;
 }
 
 function openContextMenu(event) {
   closeMenu();
+  menuAlign.value = window.innerWidth - event.clientX >= 228 ? 'left' : 'right';
   menuPosition.value = { left: event.clientX, top: event.clientY };
   menuOpen.value = true;
-  nextTick(() => {
-    const rect = menuRef.value?.getBoundingClientRect();
-    if (!rect) return;
-    const margin = 8;
-    menuPosition.value = {
-      left: Math.max(margin, Math.min(event.clientX, window.innerWidth - rect.width - margin)),
-      top: Math.max(margin, Math.min(event.clientY, window.innerHeight - rect.height - margin)),
-    };
-    menuRef.value?.querySelector('button')?.focus({ preventScroll: true });
-  });
+}
+
+function setMenuOpen(open) {
+  if (open) {
+    menuOpen.value = true;
+    return;
+  }
+  closeMenu();
 }
 
 function onDocumentPointerDown(event) {
-  if (menuOpen.value && !rootRef.value?.contains(event.target)) closeMenu();
+  if (!menuOpen.value) return;
+  if (rootRef.value?.contains(event.target) || menuComponentRef.value?.contains?.(event.target)) return;
+  closeMenu();
 }
 
 function onDocumentKeydown(event) {
   if (event.key !== 'Escape' || !menuOpen.value) return;
   closeMenu();
   menuButtonRef.value?.focus({ preventScroll: true });
-}
-
-function onMenuKeydown(event) {
-  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-  event.preventDefault();
-  const items = Array.from(menuRef.value?.querySelectorAll('button') || []);
-  if (!items.length) return;
-  const current = items.indexOf(document.activeElement);
-  let next = 0;
-  if (event.key === 'End') next = items.length - 1;
-  else if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length;
-  else if (event.key === 'ArrowUp') next = current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length;
-  items[next]?.focus({ preventScroll: true });
 }
 
 onMounted(() => {
@@ -246,42 +213,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown, true);
   document.removeEventListener('keydown', onDocumentKeydown);
 });
-
-function handleEdit() {
-  closeMenu();
-  if (bookmark.value) emit('edit', bookmark.value);
-}
-
-async function moveToFolder(groupId) {
-  closeMenu();
-  try {
-    await desktop.moveBookmarkToFolder(props.widget.urlId, groupId);
-    const folder = data.groupById.get(Number(groupId));
-    message.success(`已把「${bookmark.value?.name || '书签'}」放进「${folder?.name || '文件夹'}」`);
-  } catch (error) {
-    message.error(error?.message || '移动书签失败');
-  }
-}
-
-function handleDelete() {
-  closeMenu();
-  Modal.confirm({
-    title: `删除「${bookmark.value?.name || '这个书签'}」？`,
-    content: '书签会从桌面和文件夹中一起移除，此操作无法撤销。',
-    okText: '删除',
-    okType: 'danger',
-    cancelText: '取消',
-    onOk: async () => {
-      try {
-        await data.deleteBookmark(props.widget.urlId);
-        await desktop.syncWithData();
-        message.success('书签已删除');
-      } catch (error) {
-        message.error(error?.message || '删除书签失败');
-      }
-    },
-  });
-}
 </script>
 
 <style scoped>
@@ -312,7 +243,6 @@ function handleDelete() {
   align-items: stretch;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--border);
   border-radius: var(--radius-widget);
   background: var(--widget-bg);
   box-shadow: var(--shadow-sm);
@@ -336,6 +266,7 @@ function handleDelete() {
   box-shadow: 0 1px 4px #0004;
   color: white;
   font: 700 14px var(--font-system);
+  z-index: 2;
 }
 
 .is-selected .tile-check {
@@ -343,8 +274,8 @@ function handleDelete() {
 }
 
 .is-selected .tile-surface {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
+  background: var(--accent);
+  box-shadow: var(--shadow-md);
   transform: scale(0.94);
 }
 
@@ -401,7 +332,12 @@ function handleDelete() {
   corner-shape: var(--ui-corner-shape);
 }
 
+.tile-item.is-selected .tile-surface::after {
+  border: 0;
+}
+
 .tile-link {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -415,6 +351,16 @@ function handleDelete() {
   text-align: center;
   text-decoration: none;
   corner-shape: inherit;
+}
+
+.tile-item.is-selected .tile-link::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 72%, transparent);
+  content: '';
+  pointer-events: none;
 }
 
 .tile-link.has-cover-icon {
@@ -535,169 +481,6 @@ function handleDelete() {
 
 .tile-menu-button:active {
   transform: scale(0.94);
-}
-
-/* ---------- 书签菜单 ---------- */
-.tile-menu {
-  position: absolute;
-  top: calc(100% + 22px);
-  z-index: 6;
-  width: 220px;
-  max-height: min(420px, calc(100vh - 80px));
-  padding: 6px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-menu);
-  color: var(--text);
-  background: var(--menu-glass);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  corner-shape: var(--ui-corner-shape);
-  transform-origin: top left;
-}
-
-.tile-menu.align-left {
-  left: 0;
-}
-
-.tile-menu.align-right {
-  right: 0;
-  transform-origin: top right;
-}
-
-.tile-menu-pop-enter-active,
-.tile-menu-pop-leave-active {
-  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.tile-menu-pop-enter-from,
-.tile-menu-pop-leave-to {
-  opacity: 0;
-  transform: scale(0.96) translateY(-3px);
-}
-
-.tile-menu-caption {
-  padding: 7px 8px 4px;
-  overflow: hidden;
-  color: var(--faint);
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tile-menu-label {
-  padding: 6px 8px 3px;
-  color: var(--faint);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-
-.tile-menu-divider {
-  height: 1px;
-  margin: 5px 6px;
-  background: var(--border);
-}
-
-.tile-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 34px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-menu-item);
-  color: var(--text);
-  background: transparent;
-  font-size: 13.5px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-.tile-menu-item:hover,
-.tile-menu-item:focus-visible {
-  color: var(--text);
-  background: var(--soft-fill-hover);
-  outline: none;
-}
-
-.tile-menu-item.is-danger {
-  color: var(--danger);
-}
-
-.tile-menu-item.is-danger:hover,
-.tile-menu-item.is-danger:focus-visible {
-  color: var(--danger);
-  background: rgba(255, 59, 48, 0.1);
-}
-
-.menu-leading {
-  flex: 0 0 auto;
-  width: 16px;
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.tile-menu-item:hover .menu-leading,
-.tile-folder-option:hover .menu-leading {
-  color: currentColor;
-}
-
-.tile-folder-list {
-  display: flex;
-  flex-direction: column;
-  max-height: 196px;
-  overflow-y: auto;
-  padding: 1px 0;
-}
-
-.tile-folder-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 32px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 8px;
-  color: var(--text);
-  background: transparent;
-  font-size: 13.5px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.12s ease;
-}
-
-.tile-folder-option:hover,
-.tile-folder-option:focus-visible {
-  color: var(--text);
-  background: var(--soft-fill-hover);
-  outline: none;
-}
-
-.tile-folder-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tile-folder-option small {
-  flex: 0 0 auto;
-  color: var(--faint);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.tile-folder-empty {
-  margin: 4px 8px 6px;
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.6;
 }
 
 @media (hover: none) {

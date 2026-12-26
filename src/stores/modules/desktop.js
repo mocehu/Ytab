@@ -3,15 +3,9 @@ import { defineStore } from 'pinia';
 import useDataStore from '@/stores/modules/data';
 import { computeAutoSize, getCapacity, getLayout, isGridSize } from '@/utils/gridHelper';
 
-/**
- * 桌面模型 v3
- *
- * 桌面不再按“分组”铺满组件，而是一块自由的网格舞台，上面只放两种东西：
- *   - 文件夹（folder）：容纳一组书签，尺寸可在 1×1 / 1×2 / 2×1 / 2×2 之间切换；
- *   - 桌面书签（bookmark）：不属于任何文件夹，直接摆在桌面上，固定 1×1。
- * 书签属于哪个“分类”，完全由它所在的文件夹决定。
- */
-export const LAYOUT_KEY = 'desktop_layout_v3';
+import { ACTIVE_PAGE_KEY, createPage, LAYOUT_KEY, pageGroupIds, planBookmarkImport } from '@/utils/bookmarkPlan';
+
+export { LAYOUT_KEY };
 export const LEGACY_LAYOUT_KEY_V2 = 'desktop_layout_v2';
 export const LEGACY_LAYOUT_KEY = 'desktop_layout';
 export const ADD_TILE_ID = 'add-bookmark';
@@ -43,6 +37,10 @@ function withAddTile(list) {
   return [...(list || []).filter((item) => item?.type !== 'add'), buildAddItem()];
 }
 
+export function isPageEmpty(page) {
+  return !page.hiddenIds.length && page.items.every((item) => item.type === 'add');
+}
+
 /** 生成默认桌面：按文件夹顺序排列，再把直接放在桌面的书签接在后面。 */
 export function buildDefaultItems(groups, looseBookmarks) {
   const folders = [...groups]
@@ -54,9 +52,9 @@ export function buildDefaultItems(groups, looseBookmarks) {
   return [...folders, ...tiles];
 }
 
-function normalizeV3(value) {
-  if (!value || typeof value !== 'object' || value.version !== 3 || !Array.isArray(value.items)) return null;
-  return value.items
+function normalizeItems(input) {
+  if (!Array.isArray(input)) return [];
+  return input
     .map((item) => {
       if (!item || typeof item !== 'object') return null;
       if (item.type === 'bookmark' && Number.isFinite(Number(item.urlId))) {
@@ -120,7 +118,13 @@ function migrateLegacyItems(value, groups) {
 
 export const useDesktopStore = defineStore('desktop', () => {
   const data = useDataStore();
-  const items = ref([]);
+  const pages = ref([createPage('主桌面')]);
+  const activeId = ref(pages.value[0].id);
+  const activePage = computed(() => pages.value.find((page) => page.id === activeId.value) || pages.value[0]);
+  const items = computed({
+    get: () => activePage.value.items,
+    set: (next) => { activePage.value.items = next; },
+  });
   const initialized = ref(false);
   const editMode = ref(false);
   const dragItemId = ref(null);
@@ -130,86 +134,214 @@ export const useDesktopStore = defineStore('desktop', () => {
   const folderItems = computed(() => items.value.filter((item) => item.type === 'folder'));
   const bookmarkItems = computed(() => items.value.filter((item) => item.type === 'bookmark'));
   const widgetItems = computed(() => items.value.filter((item) => item.type !== 'add'));
-
-  /** 存在但没摆到桌面上的文件夹（隐藏托盘）。 */
-  const hiddenGroups = computed(() => {
-    const visible = new Set(folderItems.value.map((item) => Number(item.groupId)));
-    return data.groups.filter((group) => !visible.has(Number(group.id)));
+  const activeGroupIds = computed(() => pageGroupIds(activePage.value));
+  const hiddenGroups = computed(() => activePage.value.hiddenIds.map((id) => data.groupById.get(id)).filter(Boolean));
+  const locations = computed(() => {
+    const index = new Map();
+    for (const page of pages.value) {
+      for (const item of page.items) if (item.type !== 'add') index.set(item.id, page);
+      for (const id of page.hiddenIds) index.set(`folder-${id}`, page);
+    }
+    return index;
   });
 
-  function sanitize(input) {
-    const validGroups = new Set(data.groups.map((group) => Number(group.id)));
-    const validUrls = new Set(data.urls.map((bookmark) => Number(bookmark.id)));
-    const looseUrls = new Set(data.looseBookmarks.map((bookmark) => Number(bookmark.id)));
-    const seen = new Set();
-    const result = [];
-    for (const item of input) {
-      if (!item || typeof item !== 'object') continue;
-      if (item.type === 'add') continue;
-      if (item.type === 'bookmark') {
-        const urlId = Number(item.urlId);
-        if (!validUrls.has(urlId) || !looseUrls.has(urlId) || seen.has(`bookmark-${urlId}`)) continue;
-        seen.add(`bookmark-${urlId}`);
-        result.push(buildBookmarkItem(urlId));
-        continue;
+  function pageFor(bookmark) {
+    const key = bookmark.group_id == null ? `bookmark-${bookmark.id}` : `folder-${bookmark.group_id}`;
+    return locations.value.get(key) || activePage.value;
+  }
+
+  function locationFor(bookmark) {
+    const folder = data.groupById.get(Number(bookmark.group_id));
+    return [pageFor(bookmark).name, folder?.name].filter(Boolean).join(' / ');
+  }
+
+  function countPage(page) {
+    let count = page.items.filter((item) => item.type === 'bookmark').length;
+    for (const id of pageGroupIds(page)) count += data.urlsByGroup[id]?.length || 0;
+    return count;
+  }
+
+  /** 每个文件夹（包括已隐藏的）和散放书签只属于一个桌面。 */
+  function reconcile(list, fallbackId) {
+    const remainingGroups = new Set(data.groups.map((group) => Number(group.id)));
+    const remainingUrls = new Set(data.looseBookmarks.map((bookmark) => Number(bookmark.id)));
+    for (const page of list) {
+      const valid = [];
+      for (const item of page.items) {
+        if (item.type === 'bookmark' && remainingUrls.delete(item.urlId)) {
+          valid.push(buildBookmarkItem(item.urlId));
+        } else if (item.type === 'folder' && remainingGroups.delete(item.groupId)) {
+          const size = item.autoSize ? computeAutoSize(data.urlsByGroup[item.groupId]?.length || 0) : item.size;
+          valid.push(buildFolderItem(item.groupId, size, item.autoSize));
+        }
       }
-      const groupId = Number(item.groupId);
-      if (!validGroups.has(groupId) || seen.has(`folder-${groupId}`)) continue;
-      seen.add(`folder-${groupId}`);
-      const count = (data.urlsByGroup[groupId] || []).length;
-      const auto = item.autoSize === true;
-      result.push(
-        buildFolderItem(groupId, auto ? computeAutoSize(count) : isGridSize(item.size) ? item.size : computeAutoSize(count), auto),
-      );
+      page.items = withAddTile(valid);
+      page.hiddenIds = page.hiddenIds.filter((id) => remainingGroups.delete(id));
     }
-    return result;
+    const fallback = list.find((page) => page.id === fallbackId) || list[0];
+    fallback.hiddenIds.push(...remainingGroups);
+    fallback.items = withAddTile([...fallback.items, ...Array.from(remainingUrls, buildBookmarkItem)]);
+    return list;
   }
 
-  /** 直接放在桌面的书签永远有自己的一格；移动出文件夹后自动回到桌面。 */
-  function withLooseTiles(list) {
-    const present = new Set(list.filter((item) => item.type === 'bookmark').map((item) => Number(item.urlId)));
-    const extra = data.looseBookmarks
-      .filter((bookmark) => !present.has(Number(bookmark.id)))
-      .map((bookmark) => buildBookmarkItem(bookmark.id));
-    return [...list, ...extra];
+  function snapshot(list) {
+    return list.map((page) => ({
+      id: page.id, name: page.name, topic: page.topic,
+      items: page.items.filter((item) => item.type !== 'add').map((item) => ({ ...item })),
+      hiddenIds: [...page.hiddenIds],
+    }));
   }
 
-  function persist() {
-    const snapshot = items.value.map((item) => ({ ...item }));
-    saveQueue = saveQueue
-      .catch(() => {})
-      .then(() =>
-        data.setSetting(
-          LAYOUT_KEY,
-          { version: 3, items: snapshot, savedAt: new Date().toISOString() },
-          '桌面网格布局',
-        ),
-      )
-      .catch((error) => {
-        console.error('保存桌面布局失败：', error);
-      });
+  function flush() {
     return saveQueue;
+  }
+
+  function persist(list = pages.value, selectedId) {
+    const value = { version: 4, pages: snapshot(list), savedAt: new Date().toISOString() };
+    saveQueue = saveQueue.catch(() => {}).then(() => data.saveLayout(value, selectedId));
+    return saveQueue;
+  }
+
+  // 管理操作先保存候选布局，写入失败时保持原有桌面、顺序和选中状态。
+  async function commitPages(next, selectedId) {
+    if (dragItemId.value) throw new Error('请先结束拖动');
+    await persist(next, selectedId);
+    pages.value = next;
+    if (selectedId !== undefined) {
+      editMode.value = false;
+      activeId.value = selectedId;
+    }
   }
 
   async function init(force = false) {
     if (initialized.value && !force) return;
     await data.init();
     const saved = data.getSetting(LAYOUT_KEY, null);
-    let base = normalizeV3(saved);
-
-    if (!base) {
-      const v2 = normalizeV2(data.getSetting(LEGACY_LAYOUT_KEY_V2, null));
-      if (v2) {
-        base = v2;
-      } else {
-        const legacy = migrateLegacyItems(data.getSetting(LEGACY_LAYOUT_KEY, null), data.groups);
-        base = legacy || buildDefaultItems(data.groups, data.looseBookmarks);
+    const list = [];
+    if (saved?.version === 4 && Array.isArray(saved.pages)) {
+      for (const page of saved.pages) {
+        if (!page?.id || typeof page.name !== 'string' || !page.name.trim() || list.some((p) => p.id === page.id)) continue;
+        list.push({
+          id: page.id, name: page.name, topic: page.topic,
+          items: normalizeItems(page.items),
+          hiddenIds: Array.isArray(page.hiddenIds) ? page.hiddenIds.map(Number) : [],
+        });
       }
     }
-
-    items.value = withAddTile(withLooseTiles(sanitize(base)));
+    const migrating = !list.length;
+    if (migrating) {
+      const v3 = data.getSetting('desktop_layout_v3', null);
+      const base = (v3?.version === 3 && Array.isArray(v3.items) ? normalizeItems(v3.items) : null)
+        || normalizeV2(data.getSetting(LEGACY_LAYOUT_KEY_V2, null))
+        || migrateLegacyItems(data.getSetting(LEGACY_LAYOUT_KEY, null), data.groups)
+        || buildDefaultItems(data.groups, data.looseBookmarks);
+      list.push({ ...createPage('主桌面'), items: base });
+    }
+    pages.value = reconcile(list, list[0].id);
+    const selected = data.getSetting(ACTIVE_PAGE_KEY);
+    activeId.value = list.some((page) => page.id === selected) ? selected : list[0].id;
     initialized.value = true;
-    await persist();
+    if (migrating) await persist();
+  }
+
+  async function switchPage(id) {
+    if (!pages.value.some((page) => page.id === id) || dragItemId.value) return;
+    await data.setSetting(ACTIVE_PAGE_KEY, id, '上次打开的桌面');
+    editMode.value = false;
+    activeId.value = id;
+  }
+
+  function validateName(raw, exceptId) {
+    const name = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!name || Array.from(name).length > 20) throw new Error('桌面名称需要 1 到 20 个字符');
+    if (pages.value.some((page) => page.id !== exceptId && page.name.toLowerCase() === name.toLowerCase())) {
+      throw new Error('已经存在同名桌面');
+    }
+    return name;
+  }
+
+  async function addPage(raw) {
+    const page = createPage(validateName(raw));
+    page.items = withAddTile([]);
+    await commitPages([...pages.value, page], page.id);
+  }
+
+  async function renamePage(raw, id = activeId.value) {
+    const page = pages.value.find((entry) => entry.id === id);
+    if (!page) throw new Error('找不到此桌面');
+    const name = validateName(raw, id);
+    if (name === page.name) return;
+    await commitPages(pages.value.map((entry) => entry === page ? { ...page, name } : entry));
+  }
+
+  async function reorderPages(ids) {
+    const byId = new Map(pages.value.map((page) => [page.id, page]));
+    if (ids.length !== byId.size || new Set(ids).size !== ids.length || ids.some((id) => !byId.has(id))) {
+      throw new Error('桌面列表已变动，请重新排序');
+    }
+    if (ids.every((id, index) => id === pages.value[index].id)) return;
+    await commitPages(ids.map((id) => byId.get(id)));
+  }
+
+  async function removeEmptyPage(id = activeId.value) {
+    const index = pages.value.findIndex((page) => page.id === id);
+    if (pages.value.length < 2 || index < 0 || !isPageEmpty(pages.value[index])) {
+      throw new Error('只能移除空桌面，并且至少保留一个桌面');
+    }
+    const next = pages.value.filter((page) => page.id !== id);
+    const neighbor = next[index] || next[index - 1];
+    await commitPages(next, id === activeId.value ? neighbor.id : undefined);
+  }
+
+  function checkFolderNames(target, incomingIds) {
+    const names = new Set([...pageGroupIds(target)].map((id) => data.groupById.get(id)?.name.toLowerCase()));
+    for (const id of incomingIds) {
+      const name = data.groupById.get(id)?.name;
+      if (name && names.has(name.toLowerCase())) {
+        throw new Error(`两个桌面都有「${name}」文件夹，请先重命名其中一个`);
+      }
+    }
+  }
+
+  async function mergePage(sourceId, targetId) {
+    const source = pages.value.find((page) => page.id === sourceId);
+    const target = pages.value.find((page) => page.id === targetId);
+    if (!source || !target || source === target) throw new Error('请选择其他桌面');
+    checkFolderNames(target, pageGroupIds(source));
+    const merged = {
+      ...target,
+      items: withAddTile([...target.items, ...source.items]),
+      hiddenIds: [...target.hiddenIds, ...source.hiddenIds],
+    };
+    const next = pages.value.filter((page) => page !== source).map((page) => page === target ? merged : page);
+    await commitPages(next, sourceId === activeId.value ? targetId : undefined);
+  }
+
+  async function moveFolder(groupId, targetId, newName) {
+    const page = targetId ? pages.value.find((item) => item.id === targetId) : createPage(validateName(newName));
+    const folder = getFolderItem(groupId);
+    if (!page || !folder || page === activePage.value) throw new Error('请选择其他桌面');
+    checkFolderNames(page, [folder.groupId]);
+    const target = { ...page, items: withAddTile([...page.items, folder]) };
+    const next = pages.value.map((entry) => {
+      if (entry === activePage.value) return { ...entry, items: entry.items.filter((item) => item !== folder) };
+      return entry === page ? target : entry;
+    });
+    if (!targetId) next.push(target);
+    await commitPages(next, target.id);
+  }
+
+  function previewImport(entries, sourceGroupId = null) {
+    const plan = planBookmarkImport(entries, pages.value, data.groups, data.urls, sourceGroupId);
+    return { ...plan, savedAt: data.getSetting(LAYOUT_KEY)?.savedAt };
+  }
+
+  async function applyImport(plan) {
+    await saveQueue;
+    const result = await data.importBrowserBookmarks(plan);
+    editMode.value = false;
+    await init(true);
+    return result;
   }
 
   function findItem(id) {
@@ -229,18 +361,21 @@ export const useDesktopStore = defineStore('desktop', () => {
   async function ensureFolder(groupId) {
     const numeric = Number(groupId);
     if (!data.groupById.has(numeric)) return null;
-    const existing = getFolderItem(numeric);
+    const owner = locations.value.get(`folder-${numeric}`) || activePage.value;
+    const existing = owner.items.find((item) => item.groupId === numeric);
     if (existing) return existing;
+    owner.hiddenIds = owner.hiddenIds.filter((id) => id !== numeric);
     const count = (data.urlsByGroup[numeric] || []).length;
     const item = buildFolderItem(numeric, computeAutoSize(count), true);
-    items.value = withAddTile([...items.value, item]);
+    owner.items = withAddTile([...owner.items, item]);
     await persist();
     return item;
   }
 
   async function ensureBookmarkItem(urlId) {
     const numeric = Number(urlId);
-    if (getBookmarkItem(numeric)) return getBookmarkItem(numeric);
+    const existing = locations.value.get(`bookmark-${numeric}`)?.items.find((item) => item.urlId === numeric);
+    if (existing) return existing;
     const bookmark = data.urls.find((entry) => Number(entry.id) === numeric);
     if (!bookmark || bookmark.group_id != null) return null;
     const item = buildBookmarkItem(numeric);
@@ -252,6 +387,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   async function removeItem(id) {
     const item = findItem(id);
     if (!item) return;
+    if (item.type === 'folder') activePage.value.hiddenIds.push(item.groupId);
     items.value = items.value.filter((entry) => entry.id !== item.id);
     await persist();
   }
@@ -266,7 +402,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     await persist();
   }
 
-  /** 重新交由书签数量决定尺寸；超过容量时自动使用九宫格。 */
+  /** 重新交由书签数量决定尺寸；大文件夹自动扩展到 15 格或 25 格。 */
   async function setAutoSize(id) {
     const item = findItem(id);
     if (!item || item.type !== 'folder') return;
@@ -290,7 +426,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   /** 新建文件夹：数据层建分组，桌面立即出现一块空网格。 */
   async function addFolder(name) {
-    const saved = await data.addGroup(name);
+    const saved = await data.addGroup(name, activeGroupIds.value);
     const count = (data.urlsByGroup[Number(saved.id)] || []).length;
     items.value = withAddTile([...items.value, buildFolderItem(saved.id, computeAutoSize(count), true)]);
     await persist();
@@ -298,7 +434,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   async function renameFolder(groupId, name) {
-    return data.renameGroup(groupId, name);
+    return data.renameGroup(groupId, name, activeGroupIds.value);
   }
 
   /** 解散文件夹：书签回到桌面，文件夹与其中的分类信息一起消失。 */
@@ -318,57 +454,28 @@ export const useDesktopStore = defineStore('desktop', () => {
     return moved;
   }
 
-  async function resetLayout() {
-    items.value = withAddTile(sanitize(buildDefaultItems(data.groups, data.looseBookmarks)));
-    await persist();
+  async function moveBookmarksToFolder(urlIds, groupId) {
+    const moved = await data.moveBookmarksToGroup(urlIds, groupId);
+    await syncWithData();
+    return moved;
   }
 
-  /**
-   * 数据增删后重整桌面：
-   *   - 已删除的文件夹 / 书签从桌面移除；
-   *   - 被移进文件夹的桌面书签收起，被移出的重新出现；
-   *   - 自动尺寸的文件夹随书签数伸缩。
-   */
-  async function syncWithData() {
-    const groupIds = new Set(data.groups.map((group) => Number(group.id)));
-    const looseIds = new Set(data.looseBookmarks.map((bookmark) => Number(bookmark.id)));
-    let changed = false;
-    const next = [];
+  async function resetLayout() {
+    const groups = data.groups.filter((group) => activeGroupIds.value.has(group.id));
+    const loose = data.looseBookmarks.filter((bookmark) => pageFor(bookmark).id === activeId.value);
+    activePage.value.hiddenIds = [];
+    items.value = withAddTile(buildDefaultItems(groups, loose));
+    await syncWithData();
+  }
 
-    for (const item of items.value) {
-      if (item.type === 'add') continue;
-      if (item.type === 'bookmark') {
-        if (!looseIds.has(Number(item.urlId))) {
-          changed = true;
-          continue;
-        }
-        next.push(item);
-        continue;
-      }
-      if (!groupIds.has(Number(item.groupId))) {
-        changed = true;
-        continue;
-      }
-      const count = (data.urlsByGroup[Number(item.groupId)] || []).length;
-      const size = item.autoSize ? computeAutoSize(count) : item.size;
-      if (size !== item.size) changed = true;
-      next.push({ ...item, size });
+  /** 在所有桌面同步增删、尺寸和位置。编辑时可显式指定散放书签的目标桌面。 */
+  async function syncWithData(pageId = activeId.value, looseId = null) {
+    if (looseId != null) {
+      const from = locations.value.get(`bookmark-${looseId}`);
+      if (from && from.id !== pageId) from.items = from.items.filter((item) => item.urlId !== looseId);
     }
-
-    const loosePresent = new Set(
-      next.filter((item) => item.type === 'bookmark').map((item) => Number(item.urlId)),
-    );
-    for (const bookmark of data.looseBookmarks) {
-      if (loosePresent.has(Number(bookmark.id))) continue;
-      next.push(buildBookmarkItem(bookmark.id));
-      changed = true;
-    }
-
-    if (changed) {
-      items.value = withAddTile(next);
-      await persist();
-    }
-    return changed;
+    reconcile(pages.value, pageId);
+    await persist();
   }
 
   function setEditMode(value) {
@@ -398,6 +505,22 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   return {
+    pages,
+    activeId,
+    activePage,
+    activeGroupIds,
+    countPage,
+    pageFor,
+    locationFor,
+    addPage,
+    renamePage,
+    reorderPages,
+    removeEmptyPage,
+    mergePage,
+    switchPage,
+    moveFolder,
+    previewImport,
+    applyImport,
     items,
     initialized,
     editMode,
@@ -408,6 +531,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     widgetItems,
     hiddenGroups,
     init,
+    flush,
     persist,
     findItem,
     getFolderItem,
@@ -422,6 +546,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     renameFolder,
     dissolveFolder,
     moveBookmarkToFolder,
+    moveBookmarksToFolder,
     resetLayout,
     syncWithData,
     setEditMode,

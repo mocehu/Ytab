@@ -1,7 +1,15 @@
 <template>
   <div
     class="home-page"
-    :class="{ 'has-photo': Boolean(theme.backgroundImage), 'settings-open': settingsOpen, 'hide-labels': !theme.showLabels && !desktop.editMode }"
+    :class="{
+      'has-photo': Boolean(theme.backgroundImage),
+      'settings-open': settingsOpen,
+      'hide-labels': !theme.showLabels && !desktop.editMode,
+      'has-dock': dock.enabled,
+      'has-dock-bottom': dock.enabled && dock.position === 'bottom',
+      'has-dock-left': dock.enabled && dock.position === 'left',
+      'has-dock-right': dock.enabled && dock.position === 'right',
+    }"
     @contextmenu="openDesktopContextMenu"
   >
     <div v-if="theme.backgroundImage" :key="theme.wallpaperKey" class="wallpaper-layer" aria-hidden="true">
@@ -46,13 +54,17 @@
         </nav>
       </header>
 
+      <section class="hero" aria-label="本地时间">
+        <Clock />
+      </section>
+      <!-- 与页脚共用吸顶容器，避免多行页脚在滚到底时把搜索框向上推。 -->
+      <WebSearch class="hero-search" />
+
       <main class="desktop-main">
-        <section class="hero" aria-label="本地时间">
-          <Clock />
-        </section>
-        <WebSearch class="hero-search" />
+        <BrowserTopSites />
 
         <section class="widget-section" aria-label="桌面">
+          <DesktopTabs :disabled="groupBusy || Boolean(desktop.dragItemId)" />
           <div v-if="desktop.widgetItems.length" class="section-heading">
             <div class="heading-main">
               <span class="heading-caption glass-copy">{{ headingCaption }}</span>
@@ -62,7 +74,7 @@
                 v-model:open="newFolderOpen"
                 trigger="click"
                 placement="bottomRight"
-                :overlay-inner-style="{ padding: '12px' }"
+                overlay-class-name="folder-create-popover"
               >
                 <template #content>
                   <form class="folder-create" @submit.prevent="createFolder">
@@ -103,31 +115,52 @@
           </div>
 
           <div v-if="desktop.editMode && desktop.bookmarkItems.length" class="selection-bar">
-            <span role="status">已选 {{ selectedBookmarks.length }} 个书签</span>
-            <button type="button" class="quiet-button" @click="toggleAll">
+            <div class="selection-summary">
+              <span role="status">已选 {{ selectedBookmarks.length }} 个书签</span>
+              <span v-if="selectedBookmarks.length > 1" class="selection-drag-tip">
+                <HolderOutlined />
+                <span>按住任一已选图标拖到文件夹，可一起移动</span>
+              </span>
+            </div>
+            <button type="button" class="quiet-button" :disabled="groupBusy" @click="toggleAll">
               {{ selectedBookmarks.length === desktop.bookmarkItems.length ? '取消全选' : '全选' }}
             </button>
-            <button type="button" class="secondary-button" :disabled="!selectedBookmarks.length" @click="openMergeFolder(selectedBookmarks)">归入新文件夹</button>
-            <button type="button" class="quiet-button delete-selection" :disabled="!selectedBookmarks.length" @click="deleteSelection">删除</button>
+            <button type="button" class="secondary-button" :disabled="groupBusy || !selectedBookmarks.length" @click="openMergeFolder(selectedBookmarks)">归入新文件夹</button>
+            <button type="button" class="quiet-button delete-selection" :disabled="groupBusy || !selectedBookmarks.length" @click="deleteSelection">删除</button>
           </div>
           <div
             v-if="desktop.widgetItems.length"
             class="widget-stage-wrap"
-            :class="{ 'is-arranging': Boolean(desktop.dragItemId) }"
+            :class="{
+              'is-arranging': Boolean(desktop.dragItemId),
+              'is-arranging-group': Boolean(groupDrag),
+              'is-group-busy': groupBusy,
+            }"
           >
             <div
-              :key="widgetStageKey"
-              v-draggable="stageDrag"
-              class="widget-stage"
+              :key="desktop.activeId"
+              v-draggable="[stageDrag]"
+              class="widget-stage desktop-grid"
+              :class="{
+                'is-group-dragging': Boolean(groupDrag),
+                'is-group-landing': groupDrag?.phase === 'landing',
+                'is-group-returning': groupDrag?.phase === 'returning',
+              }"
               :style="stageStyle"
               aria-label="桌面书签网格"
+              @animationend="finishWidgetEntrance"
             >
               <template v-for="(item, index) in desktop.items" :key="item.id">
                 <FolderWidget
                   v-if="item.type === 'folder'"
                   :widget="item"
                   :index="index"
+                  :group-drop-bookmarks="folderGroupDropBookmarks(item.id)"
+                  :group-drop-count="folderGroupDropCount(item.id)"
+                  :receiving-count="folderReceivingCount(item.id)"
+                  :received-count="folderReceivedCount(item.id)"
                   @add="handleWidgetAdd"
+                  @organize="organizeGroupId = $event"
                   @open-folder="handleOpenFolder"
                   @edit="handleSearchEdit"
                 />
@@ -136,6 +169,8 @@
                   :widget="item"
                   :index="index"
                   :selected="selectedIds.has(item.urlId)"
+                  :selected-count="selectedBookmarks.length"
+                  :group-source="Boolean(groupDrag && groupDrag.ids.includes(item.urlId))"
                   @select="toggleSelection"
                   @edit="handleSearchEdit"
                 />
@@ -176,7 +211,7 @@
                   v-model:open="newFolderOpen"
                   trigger="click"
                   placement="bottom"
-                  :overlay-inner-style="{ padding: '12px' }"
+                  overlay-class-name="folder-create-popover"
                 >
                   <template #content>
                     <form class="folder-create" @submit.prevent="createFolder">
@@ -239,18 +274,19 @@
         </section>
       </main>
 
-      <footer class="page-footer">
-        <div v-if="theme.footer" class="footer-copy glass-copy">
-          <span>{{ theme.footer }}</span>
-        </div>
+      <footer
+        class="page-footer"
+        :style="{ '--dock-size': `${dockBarRef?.effectiveBaseSize ?? dock.iconSize}px` }"
+      >
+        <p v-if="displayFooter" class="footer-copy glass-copy">{{ displayFooter }}</p>
         <div class="footer-meta">
-          <span class="footer-shortcut glass-copy">
+          <span class="footer-shortcut">
             <kbd class="kbd">{{ modifierLabel }}</kbd>
             <kbd class="kbd">K</kbd>
             <span>搜索书签</span>
           </span>
           <span class="footer-sep" aria-hidden="true"></span>
-          <span class="glass-copy">Y-Tab v2.0</span>
+          <span>Y-Tab v2.1</span>
         </div>
       </footer>
     </div>
@@ -284,35 +320,6 @@
           <SyncOutlined />
           <span>随机换一张壁纸</span>
         </button>
-        <div class="desktop-menu-divider"></div>
-        <div class="desktop-menu-range-label">
-          <span>平滑圆角</span>
-          <output>{{ theme.radius }} px</output>
-        </div>
-        <input
-          class="desktop-menu-range"
-          type="range"
-          :min="UI_RADIUS_MIN"
-          :max="UI_RADIUS_MAX"
-          step="1"
-          :value="theme.radius"
-          aria-label="桌面菜单：圆角大小"
-          @input="theme.setRadius(Number($event.target.value))"
-        />
-        <div class="desktop-menu-range-label">
-          <span>毛玻璃模糊</span>
-          <output>{{ theme.blur }} px</output>
-        </div>
-        <input
-          class="desktop-menu-range"
-          type="range"
-          min="0"
-          max="44"
-          step="1"
-          :value="theme.blur"
-          aria-label="桌面菜单：模糊强度"
-          @input="theme.setBlur(Number($event.target.value))"
-        />
         <div class="desktop-menu-divider"></div>
         <button type="button" role="menuitem" class="desktop-menu-item" @click="handleDesktopMenuAction('appearance')">
           <SettingOutlined />
@@ -376,7 +383,58 @@
         </div>
       </form>
     </a-modal>
+    <FolderOrganizer v-if="organizeGroupId" :group-id="organizeGroupId" @close="organizeGroupId = null" />
     <SettingsModal v-model:open="settingsOpen" />
+    <DockBar
+      ref="dockBarRef"
+      :settings-open="settingsOpen"
+      :external-drag-over="dockExternalOver"
+      :external-drop-index="dockExternalIndex"
+      @open-folder="handleOpenFolder"
+      @edit="handleFolderEdit"
+      @open-settings="settingsOpen = true"
+    />
+    <Teleport to="body">
+      <div
+        v-if="groupDrag"
+        ref="groupDragPreviewRef"
+        class="group-drag-preview"
+        :class="[
+          `is-${groupDrag.phase}`,
+          {
+            'is-over-folder': Boolean(groupDragFolder),
+          },
+        ]"
+        :style="groupDragPreviewStyle"
+        aria-hidden="true"
+      >
+        <div class="group-drag-stack">
+          <span
+            v-for="(bookmark, index) in groupDrag.preview"
+            :key="bookmark.id"
+            class="group-drag-glyph"
+            :style="{ '--glyph-index': index }"
+          >
+            <BookmarkGlyph :bookmark="bookmark" :size="28" fill />
+          </span>
+        </div>
+        <div class="group-drag-copy">
+          <strong>{{ groupDragTitle }}</strong>
+          <span>{{ groupDragSubtitle }}</span>
+        </div>
+        <span class="group-drag-count">{{ groupDrag.count }}</span>
+      </div>
+      <div v-if="landingFlyers.length" class="group-drop-flyers" aria-hidden="true">
+        <div
+          v-for="flyer in landingFlyers"
+          :key="flyer.key"
+          class="group-drop-flyer"
+          :style="flyer.style"
+        >
+          <BookmarkGlyph :bookmark="flyer.bookmark" :size="flyer.glyphSize" fill />
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -397,29 +455,45 @@ import {
   ThunderboltOutlined,
 } from '@ant-design/icons-vue';
 import BookmarkEditor from '@/components/BookmarkEditor.vue';
+import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import BookmarkTile from '@/components/BookmarkTile.vue';
 import AddBookmarkTile from '@/components/AddBookmarkTile.vue';
 import Clock from '@/components/Clock.vue';
+import DesktopTabs from '@/components/DesktopTabs.vue';
+import BrowserTopSites from '@/components/BrowserTopSites.vue';
+import FolderOrganizer from '@/components/FolderOrganizer.vue';
 import FolderWidget from '@/components/FolderWidget.vue';
 import FolderModal from '@/components/FolderModal.vue';
 import SearchUrl from '@/components/SearchUrl.vue';
 import SettingsModal from '@/components/SettingsModal.vue';
+import DockBar from '@/components/DockBar.vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import WebSearch from '@/components/WebSearch.vue';
 import useDataStore from '@/stores/modules/data';
 import useDesktopStore from '@/stores/modules/desktop';
 import useGridStore from '@/stores/modules/grid';
-import useThemeStore, { UI_RADIUS_MAX, UI_RADIUS_MIN } from '@/stores/modules/theme';
+import useThemeStore from '@/stores/modules/theme';
+import useDockStore from '@/stores/modules/dock';
 
 const data = useDataStore();
 const desktop = useDesktopStore();
 const grid = useGridStore();
 const theme = useThemeStore();
+const dock = useDockStore();
 
 const searchOpen = ref(false);
 const settingsOpen = ref(false);
+const dockBarRef = ref(null);
+const dockExternalOver = ref(false);
+const dockExternalIndex = ref(0);
 const folderOpen = ref(false);
 const activeFolderGroupId = ref(null);
+const organizeGroupId = ref(null);
+watch(() => desktop.activeId, () => {
+  newFolderOpen.value = false;
+  newFolderName.value = '';
+  closeDesktopContextMenu();
+});
 const editorOpen = ref(false);
 const editorBookmark = ref(null);
 const editorTargetGroupId = ref(null);
@@ -437,22 +511,11 @@ const modifierLabel = isMac ? '⌘' : 'Ctrl';
 
 const brandIcon = import.meta.env.BASE_URL + 'icon.svg';
 const displayTitle = computed(() => theme.title.trim());
-
+const displayFooter = computed(() => theme.footer.trim());
 
 const headingCaption = computed(
-  () => `${desktop.folderItems.length} 个文件夹 · ${desktop.bookmarkItems.length} 张卡片 · ${data.stats.bookmarks} 个书签`,
+  () => `${desktop.folderItems.length} 个文件夹 · ${desktop.bookmarkItems.length} 张卡片 · ${desktop.countPage(desktop.activePage)} 个书签`,
 );
-
-// 排序更新始终把添加书签收在队尾；拖动时它会被隐藏，不占位也不参与排序计算。
-const stageItems = computed({
-  get: () => desktop.items,
-  set: (next) => {
-    const entries = Array.isArray(next) ? next : [];
-    const cards = entries.filter((item) => item?.type !== 'add');
-    const addTiles = entries.filter((item) => item?.type === 'add');
-    desktop.items = [...cards, ...addTiles];
-  },
-});
 
 const stageStyle = computed(() => ({
   '--grid-short': `${grid.metrics.short}px`,
@@ -462,6 +525,13 @@ const stageStyle = computed(() => ({
   '--grid-inner': `${grid.metrics.inner}px`,
   '--grid-outer': `${grid.metrics.outer}px`,
 }));
+
+// 排序时 Sortable 和 Vue 都可能重新插入已有卡片。入场动画只随新节点播放一次。
+function finishWidgetEntrance(event) {
+  if (event.target.parentElement === event.currentTarget) {
+    event.target.dataset.entered = '';
+  }
+}
 
 watch(
   () => desktop.widgetItems.length,
@@ -516,10 +586,10 @@ function handleSearchEdit(bookmark) {
   nextTick(() => openEditor(bookmark));
 }
 
-async function handleBookmarkSaved({ bookmark, isNew }) {
+async function handleBookmarkSaved({ bookmark, pageId, changedGroup }) {
   try {
-    await desktop.syncWithData();
-    if (isNew && bookmark?.group_id != null) await desktop.ensureFolder(bookmark.group_id);
+    await desktop.syncWithData(pageId, bookmark.group_id == null ? bookmark.id : null);
+    if (changedGroup && bookmark.group_id != null) await desktop.ensureFolder(bookmark.group_id);
   } catch (error) {
     console.error('同步桌面失败：', error);
     message.error('书签已保存，但桌面同步失败，请刷新后查看');
@@ -557,6 +627,95 @@ function toggleSelection(id) {
 function toggleAll() {
   selectedIds.value = selectedBookmarks.value.length === desktop.bookmarkItems.length
     ? new Set() : new Set(desktop.bookmarkItems.map((item) => item.urlId));
+}
+
+// 整理模式的多选拖动：用指针位置自行判定落点，不参与 Sortable 的网格排序。
+const groupDrag = ref(null);
+const groupDragPreviewRef = ref(null);
+const landingFlyers = ref([]);
+const landingFolder = ref(null);
+const groupAnimations = new Set();
+let groupDragSession = 0;
+let groupReturnTimer = null;
+let landingFolderTimer = null;
+let landingFolderToken = 0;
+let isUnmounted = false;
+
+const groupBusy = computed(() => Boolean(groupDrag.value));
+const groupDragTitle = computed(() => {
+  const drag = groupDrag.value;
+  return drag ? `移动 ${drag.count} 个书签` : '';
+});
+const groupDragFolder = computed(() => {
+  const drag = groupDrag.value;
+  if (!drag || !drag.targetFolderId) return null;
+  const folder = desktop.findItem(drag.targetFolderId);
+  return folder?.type === 'folder' ? folder : null;
+});
+const groupDragSubtitle = computed(() => {
+  const drag = groupDrag.value;
+  if (!drag) return '';
+  const folder = groupDragFolder.value;
+  const name = folder ? data.groupById.get(Number(folder.groupId))?.name : '';
+  if (name) return `松手放进「${name}」`;
+  return '拖到文件夹上，松手即可放入';
+});
+const GROUP_DRAG_EDGE_GAP = 8;
+const GROUP_DRAG_LIFT = 64;
+const groupDragPreviewStyle = computed(() => {
+  const drag = groupDrag.value;
+  if (!drag) return {};
+  const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
+  const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
+  if (!viewportWidth || !viewportHeight) return { left: `${drag.x}px`, top: `${drag.y}px` };
+
+  // 浮层以指针为中心；窄屏或靠近边缘时把它收进视口，悬停上提时按上提后的位置计算。
+  const rect = groupDragPreviewRef.value?.getBoundingClientRect();
+  const halfWidth = Math.min((rect?.width || 300) / 2, viewportWidth / 2);
+  const halfHeight = Math.min((rect?.height || 64) / 2, viewportHeight / 2);
+  const lifted = drag.phase === 'dragging' && Boolean(groupDragFolder.value);
+  const minX = halfWidth + GROUP_DRAG_EDGE_GAP;
+  const maxX = viewportWidth - halfWidth - GROUP_DRAG_EDGE_GAP;
+  const minY = halfHeight + GROUP_DRAG_EDGE_GAP;
+  const maxY = viewportHeight - halfHeight - GROUP_DRAG_EDGE_GAP;
+  const centerX = maxX < minX
+    ? viewportWidth / 2
+    : Math.min(Math.max(drag.x, minX), maxX);
+  const desiredCenterY = drag.y - (lifted ? GROUP_DRAG_LIFT : 0);
+  const centerY = maxY < minY
+    ? viewportHeight / 2
+    : Math.min(Math.max(desiredCenterY, minY), maxY);
+  return {
+    left: `${centerX}px`,
+    top: `${centerY + (lifted ? GROUP_DRAG_LIFT : 0)}px`,
+  };
+});
+
+function folderGroupDropBookmarks(widgetId) {
+  const drag = groupDrag.value;
+  if (
+    drag
+    && (drag.phase === 'dragging' || drag.phase === 'landing')
+    && drag.targetFolderId === widgetId
+  ) {
+    return drag.preview;
+  }
+  if (landingFolder.value?.widgetId === widgetId) return landingFolder.value.preview;
+  return [];
+}
+
+function folderGroupDropCount(widgetId) {
+  const drag = groupDrag.value;
+  return drag && drag.phase === 'dragging' && drag.targetFolderId === widgetId ? drag.count : 0;
+}
+
+function folderReceivingCount(widgetId) {
+  const drag = groupDrag.value;
+  return drag && drag.phase === 'landing' && drag.targetFolderId === widgetId ? drag.count : 0;
+}
+
+function folderReceivedCount(widgetId) {
+  return landingFolder.value?.widgetId === widgetId ? landingFolder.value.count : 0;
 }
 
 function deleteSelection() {
@@ -603,12 +762,14 @@ let dragOriginId = null;
 let dragLastOverFolder = null;
 let dragLastOverBookmark = null;
 let dragLastPoint = null;
-let dragOrderBefore = null;
+let dragNextSibling = null;
 let dragCancelled = false;
 let dragCancelNotice = false;
-const widgetStageKey = ref(0);
-const stageDrag = [stageItems, {
+// 指令只接收配置。绑定列表时 vue-draggable-plus 在原位松手也会逐个
+// replaceChild，导致所有卡片重播入场动画。实际换位在 handleDragEnd 提交。
+const stageDrag = {
   animation: 160,
+  draggable: '[data-widget-id]',
   handle: '.widget-drag-handle, .tile-link',
   fallbackClass: 'ytab-drag-preview',
   delayOnTouchOnly: true,
@@ -623,7 +784,7 @@ const stageDrag = [stageItems, {
   onStart: handleDragStart,
   onMove: handleDragMove,
   onEnd: handleDragEnd,
-}];
+};
 
 function dragPoint(event) {
   const native = event?.originalEvent || event;
@@ -664,14 +825,28 @@ function widgetUnderPoint(point) {
 }
 
 function refreshDropTarget(point) {
-  if (!point || dragCancelled || !dragOriginId) return null;
+  if (!point || dragCancelled || !dragOriginId) {
+    dockExternalOver.value = false;
+    return null;
+  }
   const dragged = desktop.findItem(dragOriginId);
   if (!dragged || dragged.type !== 'bookmark') {
     dragLastOverFolder = null;
     dragLastOverBookmark = null;
+    dockExternalOver.value = false;
     desktop.setDropTarget(null);
     return null;
   }
+  // 拖到 Dock 落点区域时进入 Dock 固定落点，桌面图标本身保持原位。
+  if (dockBarRef.value?.containsPoint(point)) {
+    dragLastOverFolder = null;
+    dragLastOverBookmark = null;
+    desktop.setDropTarget(null);
+    dockExternalOver.value = true;
+    dockExternalIndex.value = dockBarRef.value.computeDropIndex(point.x, point.y);
+    return null;
+  }
+  dockExternalOver.value = false;
   const target = widgetUnderPoint(point);
   dragLastOverFolder = target?.type === 'folder' ? target.id : null;
   dragLastOverBookmark = target?.type === 'bookmark' ? target.id : null;
@@ -701,6 +876,7 @@ function cancelDragWithPointer() {
   dragCancelled = true;
   dragLastOverFolder = null;
   dragLastOverBookmark = null;
+  dockExternalOver.value = false;
   desktop.setDropTarget(null);
 }
 
@@ -738,28 +914,26 @@ function removeDragListeners() {
   window.removeEventListener('keydown', onDragKeydown, true);
 }
 
-function restoreDragOrder() {
-  if (!dragOrderBefore?.length) return;
-  const before = dragOrderBefore;
-  const current = new Map(desktop.items.map((item) => [item.id, item]));
-  const restored = before.map((id) => current.get(id)).filter(Boolean);
-  const remaining = desktop.items.filter((item) => !before.includes(item.id));
-  dragOrderBefore = null;
-  desktop.items.splice(0, desktop.items.length, ...restored, ...remaining);
-  // Sortable 会直接挪动真实 DOM。收纳 / 取消后 Vue 还要异步移除已收起
-  // 的书签，强制重建一次网格，避免虚拟节点与真实 DOM 顺序不一致留下残影。
-  widgetStageKey.value += 1;
-  nextTick(() => {
-    desktop.persist().catch((error) => console.error('恢复桌面顺序失败：', error));
-  });
-}
-
 function handleDragStart(event) {
+  const originItem = event?.item;
+  const bookmarkId = originItem?.dataset?.bookmarkId != null
+    ? Number(originItem.dataset.bookmarkId)
+    : null;
+  if (
+    desktop.editMode
+    && bookmarkId !== null
+    && selectedIds.value.size > 1
+    && selectedIds.value.has(bookmarkId)
+  ) {
+    startGroupDrag(bookmarkId, event);
+    return;
+  }
   dragOriginId = event?.item?.dataset?.widgetId || null;
   dragLastOverFolder = null;
   dragLastOverBookmark = null;
+  dockExternalOver.value = false;
   dragLastPoint = dragPoint(event);
-  dragOrderBefore = desktop.items.map((item) => item.id);
+  dragNextSibling = originItem.nextSibling;
   dragCancelled = false;
   dragCancelNotice = false;
   desktop.startDrag(dragOriginId);
@@ -772,6 +946,7 @@ function handleDragStart(event) {
 }
 
 function handleDragMove(event, pointer) {
+  if (groupDrag.value) return false;
   if (dragCancelled) return false;
   const point = dragPoint(pointer || event);
   if (point) {
@@ -781,11 +956,15 @@ function handleDragMove(event, pointer) {
   const item = desktop.findItem(dragOriginId);
   if (!item || item.type !== 'bookmark') return true;
   // 悬停在可收纳目标上时保持网格静止，避免排序预览把目标卡片挤走。
-  if (dragLastOverFolder || dragLastOverBookmark) return false;
+  if (dragLastOverFolder || dragLastOverBookmark || dockExternalOver.value) return false;
   return true;
 }
 
 async function handleDragEnd(event) {
+  if (groupDrag.value) {
+    if (groupDrag.value.phase === 'dragging') finishGroupDrag();
+    return;
+  }
   if (!dragOriginId) return;
   // 以松手那一刻的指针位置做最终判定；离开目标后应立即取消加入。
   if (!dragCancelled) {
@@ -796,15 +975,24 @@ async function handleDragEnd(event) {
   const folderId = dragLastOverFolder;
   const bookmarkTargetId = dragLastOverBookmark;
   const wasCancelled = dragCancelled;
-  const shouldRestoreOrder = wasCancelled || Boolean(folderId || bookmarkTargetId);
+  const overDock = !wasCancelled && dockExternalOver.value;
+  const externalDropIndex = dockExternalIndex.value;
+  // Sortable 预览换位时只挪动拖拽节点。先将它放回 Vue 原有的片段锚点前，
+  // 再由 Vue 按最终顺序更新，原位松手不触碰任何子节点。
+  const { item, from, oldDraggableIndex, newDraggableIndex } = event;
+  if (item.nextSibling !== dragNextSibling && dragNextSibling?.parentNode === from) {
+    from.insertBefore(item, dragNextSibling);
+  }
+  dragNextSibling = null;
   dragOriginId = null;
   dragLastOverFolder = null;
   dragLastOverBookmark = null;
+  dockExternalOver.value = false;
+  dockExternalIndex.value = 0;
   dragLastPoint = null;
   dragCancelled = false;
   removeDragListeners();
   desktop.endDrag();
-  if (shouldRestoreOrder) restoreDragOrder();
   if (wasCancelled) {
     if (dragCancelNotice) {
       message.info({ content: '已取消移动，卡片保持原位', key: 'desktop-drag-cancelled' });
@@ -812,8 +1000,20 @@ async function handleDragEnd(event) {
     dragCancelNotice = false;
     return;
   }
-  dragOrderBefore = null;
   dragCancelNotice = false;
+  if (overDock && dragged?.type === 'bookmark') {
+    const result = dock.pinAt(dragged.urlId, externalDropIndex);
+    const bookmark = data.urls.find((entry) => Number(entry.id) === Number(dragged.urlId));
+    const name = bookmark?.name || '书签';
+    if (result === 'added') {
+      message.success(`已把「${name}」固定到 Dock，桌面图标保持原位`);
+    } else if (result === 'moved') {
+      message.success(`已调整「${name}」在 Dock 中的位置`);
+    } else {
+      message.info({ content: `「${name}」已在 Dock 当前位置`, key: 'dock-pin-unchanged' });
+    }
+    return;
+  }
   if (dragged?.type === 'bookmark' && folderId) {
     try {
       const folder = desktop.findItem(folderId);
@@ -836,9 +1036,318 @@ async function handleDragEnd(event) {
       return;
     }
   }
-  nextTick(() => {
-    desktop.persist().catch((error) => console.error('保存桌面顺序失败：', error));
+  if (oldDraggableIndex === newDraggableIndex) return;
+  const ordered = desktop.widgetItems.slice();
+  if (ordered[oldDraggableIndex] !== dragged || !ordered[newDraggableIndex]) return;
+  ordered.splice(oldDraggableIndex, 1);
+  ordered.splice(newDraggableIndex, 0, dragged);
+  try {
+    await desktop.reorder(ordered);
+  } catch (error) {
+    console.error('保存桌面顺序失败：', error);
+  }
+}
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+}
+
+function findFolderElement(widgetId) {
+  for (const element of document.querySelectorAll('[data-widget-type="folder"]')) {
+    if (element.dataset.widgetId === widgetId) return element;
+  }
+  return null;
+}
+
+function clearGroupReturnTimer() {
+  if (groupReturnTimer !== null) {
+    window.clearTimeout(groupReturnTimer);
+    groupReturnTimer = null;
+  }
+}
+
+function clearLandingFolder() {
+  if (landingFolderTimer !== null) {
+    window.clearTimeout(landingFolderTimer);
+    landingFolderTimer = null;
+  }
+  landingFolder.value = null;
+}
+
+function showFolderReceived(folder, drag) {
+  clearLandingFolder();
+  const token = (landingFolderToken += 1);
+  landingFolder.value = {
+    widgetId: folder.id,
+    count: drag.count,
+    preview: drag.preview,
+  };
+  landingFolderTimer = window.setTimeout(() => {
+    landingFolderTimer = null;
+    if (landingFolderToken === token) landingFolder.value = null;
+  }, 760);
+}
+
+function startGroupDrag(urlId, event) {
+  if (groupDrag.value) return;
+  const bookmarks = selectedBookmarks.value.slice();
+  if (bookmarks.length < 2) return;
+  const ids = bookmarks.map((bookmark) => Number(bookmark.id));
+  const idSet = new Set(ids);
+  const originRects = new Map();
+  document.querySelectorAll('.widget-stage [data-widget-type="bookmark"]').forEach((element) => {
+    const id = Number(element.dataset.bookmarkId);
+    if (!idSet.has(id)) return;
+    // 取可见卡片的矩形：整理模式下选中的卡片会略微缩小，飞入动画从同一视觉位置接续。
+    const rect = (element.querySelector('.tile-surface') || element).getBoundingClientRect();
+    originRects.set(id, {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    });
   });
+  const originId = Number(urlId);
+  const originRect = originRects.get(originId) || { left: 0, top: 0, width: 84, height: 84 };
+  const point = dragPoint(event) || {
+    x: originRect.left + originRect.width / 2,
+    y: originRect.top + originRect.height / 2,
+  };
+  clearLandingFolder();
+  clearGroupReturnTimer();
+  const session = (groupDragSession += 1);
+  groupDrag.value = {
+    session,
+    ids,
+    count: ids.length,
+    bookmarks,
+    preview: bookmarks.slice(0, 3),
+    originId,
+    originRects,
+    originRect,
+    phase: 'dragging',
+    x: point.x,
+    y: point.y,
+    targetFolderId: null,
+  };
+  // Sortable 自带的单卡片浮层要隐藏，多选时改用组浮层。
+  const sortablePreview = document.querySelector('body > .ytab-drag-preview');
+  if (sortablePreview) sortablePreview.style.display = 'none';
+  document.body.classList.add('is-group-dragging');
+  closeDesktopContextMenu();
+  addGroupDragListeners();
+}
+
+function refreshGroupDropTarget(point) {
+  const drag = groupDrag.value;
+  if (!drag || drag.phase !== 'dragging' || !point) return null;
+  let folderId = null;
+  if (!dockBarRef.value?.containsPoint(point)) {
+    const target = widgetUnderPoint(point);
+    if (target?.type === 'folder') folderId = target.id;
+  }
+  if (drag.targetFolderId !== folderId) drag.targetFolderId = folderId;
+  return folderId;
+}
+
+function onGroupPointerMove(event) {
+  const drag = groupDrag.value;
+  if (!drag || drag.phase !== 'dragging') return;
+  const point = dragPoint(event);
+  if (!point) return;
+  drag.x = point.x;
+  drag.y = point.y;
+  refreshGroupDropTarget(point);
+}
+
+function onGroupPointerUp(event) {
+  const drag = groupDrag.value;
+  if (!drag || drag.phase !== 'dragging') return;
+  const point = dragPoint(event);
+  if (point) {
+    drag.x = point.x;
+    drag.y = point.y;
+    refreshGroupDropTarget(point);
+  }
+  finishGroupDrag();
+}
+
+function onGroupPointerCancel() {
+  cancelGroupDrag();
+}
+
+function onGroupWindowBlur() {
+  cancelGroupDrag();
+}
+
+function onGroupKeydown(event) {
+  if (event.key !== 'Escape' || groupDrag.value?.phase !== 'dragging') return;
+  event.preventDefault();
+  event.stopPropagation();
+  cancelGroupDrag(true);
+}
+
+function addGroupDragListeners() {
+  window.addEventListener('pointermove', onGroupPointerMove, true);
+  window.addEventListener('pointerup', onGroupPointerUp, true);
+  window.addEventListener('pointercancel', onGroupPointerCancel, true);
+  window.addEventListener('blur', onGroupWindowBlur);
+  window.addEventListener('keydown', onGroupKeydown, true);
+}
+
+function removeGroupDragListeners() {
+  window.removeEventListener('pointermove', onGroupPointerMove, true);
+  window.removeEventListener('pointerup', onGroupPointerUp, true);
+  window.removeEventListener('pointercancel', onGroupPointerCancel, true);
+  window.removeEventListener('blur', onGroupWindowBlur);
+  window.removeEventListener('keydown', onGroupKeydown, true);
+}
+
+function finishGroupReturn(session) {
+  if (groupDrag.value?.session === session && groupDrag.value.phase === 'returning') {
+    groupDrag.value = null;
+  }
+}
+
+function returnGroupDrag() {
+  const drag = groupDrag.value;
+  if (!drag) return;
+  drag.phase = 'returning';
+  drag.targetFolderId = null;
+  const rect = drag.originRects.get(drag.originId) || drag.originRect;
+  if (rect) {
+    drag.x = rect.left + rect.width / 2;
+    drag.y = rect.top + rect.height / 2;
+  }
+  clearGroupReturnTimer();
+  const session = drag.session;
+  if (prefersReducedMotion()) {
+    finishGroupReturn(session);
+    return;
+  }
+  groupReturnTimer = window.setTimeout(() => {
+    groupReturnTimer = null;
+    finishGroupReturn(session);
+  }, 300);
+}
+
+function cancelGroupDrag(notify = false) {
+  const drag = groupDrag.value;
+  if (!drag || drag.phase !== 'dragging') return;
+  removeGroupDragListeners();
+  document.body.classList.remove('is-group-dragging');
+  if (notify) {
+    message.info({ content: '已取消移动，书签保持原位', key: 'desktop-drag-cancelled' });
+  }
+  returnGroupDrag();
+}
+
+function finishGroupDrag() {
+  const drag = groupDrag.value;
+  if (!drag || drag.phase !== 'dragging') return;
+  removeGroupDragListeners();
+  document.body.classList.remove('is-group-dragging');
+  const folder = drag.targetFolderId ? desktop.findItem(drag.targetFolderId) : null;
+  if (folder?.type === 'folder') {
+    completeGroupDrop(drag, folder);
+  } else {
+    returnGroupDrag();
+  }
+}
+
+async function completeGroupDrop(drag, folder) {
+  const folderElement = findFolderElement(folder.id);
+  const surfaceElement = folderElement?.querySelector('.widget-surface') || folderElement;
+  if (!surfaceElement) {
+    returnGroupDrag();
+    return;
+  }
+  const rect = surfaceElement.getBoundingClientRect();
+  drag.phase = 'landing';
+  drag.targetFolderId = folder.id;
+  drag.x = rect.left + rect.width / 2;
+  drag.y = rect.top + rect.height / 2;
+  const session = drag.session;
+  const total = Math.min(drag.bookmarks.length, 16);
+  const radius = Math.min(rect.width, rect.height) * 0.18;
+  const flyers = [];
+  for (let index = 0; index < total; index += 1) {
+    const bookmark = drag.bookmarks[index];
+    const source = drag.originRects.get(Number(bookmark.id));
+    if (!source) continue;
+    const angle = index * 2.399963229728653 + 0.6;
+    const distance = radius * Math.sqrt((index + 0.5) / total);
+    const targetX = rect.left + rect.width / 2 + Math.cos(angle) * distance;
+    const targetY = rect.top + rect.height / 2 + Math.sin(angle) * distance;
+    const scale = Math.max(0.24, Math.min(0.42, 26 / Math.max(source.width, source.height, 1)));
+    flyers.push({
+      key: `${session}-${bookmark.id}`,
+      bookmark,
+      glyphSize: Math.max(24, Math.round(Math.min(source.width, source.height))),
+      style: {
+        left: `${source.left}px`,
+        top: `${source.top}px`,
+        width: `${source.width}px`,
+        height: `${source.height}px`,
+      },
+      dx: targetX - (source.left + source.width / 2),
+      dy: targetY - (source.top + source.height / 2),
+      scale,
+      rotate: ((index % 5) - 2) * 7,
+    });
+  }
+  landingFlyers.value = flyers;
+  await nextTick();
+  if (groupDrag.value?.session !== session) return;
+  if (!prefersReducedMotion()) {
+    const flyerElements = Array.from(document.querySelectorAll('.group-drop-flyers .group-drop-flyer'));
+    const animations = [];
+    flyers.forEach((flyer, index) => {
+      const element = flyerElements[index];
+      if (!element) return;
+      const animation = element.animate([
+        { transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)', opacity: 1 },
+        {
+          transform: `translate3d(${flyer.dx}px, ${flyer.dy}px, 0) scale(${flyer.scale}) rotate(${flyer.rotate}deg)`,
+          opacity: 1,
+          offset: 0.72,
+        },
+        {
+          transform: `translate3d(${flyer.dx}px, ${flyer.dy}px, 0) scale(${flyer.scale}) rotate(${flyer.rotate}deg)`,
+          opacity: 0,
+        },
+      ], {
+        duration: 420,
+        delay: Math.min(index, 12) * 16,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'both',
+      });
+      animations.push(animation);
+      groupAnimations.add(animation);
+      animation.finished.then(
+        () => groupAnimations.delete(animation),
+        () => groupAnimations.delete(animation),
+      );
+    });
+    if (animations.length) {
+      await Promise.allSettled(animations.map((animation) => animation.finished));
+    }
+  }
+  if (groupDrag.value?.session !== session) return;
+  const ids = drag.ids.slice();
+  try {
+    await desktop.moveBookmarksToFolder(ids, folder.groupId);
+    selectedIds.value.clear();
+    landingFlyers.value = [];
+    groupDrag.value = null;
+    if (!isUnmounted) showFolderReceived(folder, drag);
+    const name = data.groupById.get(Number(folder.groupId))?.name || '文件夹';
+    message.success(`已将 ${ids.length} 个书签放进「${name}」`);
+  } catch (error) {
+    landingFlyers.value = [];
+    groupDrag.value = null;
+    message.error(error?.message || '移动书签失败');
+  }
 }
 
 function openMergeFolder(bookmarks) {
@@ -870,7 +1379,7 @@ async function confirmMergeFolder() {
     const ids = new Set(context.ids);
     const position = desktop.items.findIndex((item) => item.urlId === context.ids[0]);
     const order = desktop.items.slice(0, position).filter((item) => !ids.has(item.urlId)).length;
-    const created = await data.updateDesktopBookmarks(context.ids, 'group', name);
+    const created = await data.updateDesktopBookmarks(context.ids, 'group', name, desktop.activeGroupIds);
     const folder = await desktop.ensureFolder(created.id);
     await desktop.syncWithData();
     const orderedIds = desktop.items.map((item) => item.id).filter((id) => id !== folder.id);
@@ -888,7 +1397,6 @@ async function confirmMergeFolder() {
 
 function onDesktopMenuKeydown(event) {
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-  if (event.target instanceof HTMLInputElement) return;
   event.preventDefault();
   const items = Array.from(desktopMenuRef.value?.querySelectorAll('button[role="menuitem"]') || []);
   if (!items.length) return;
@@ -957,7 +1465,7 @@ async function handleDesktopMenuAction(action) {
     else message.error(theme.wallpaperError || '获取壁纸失败，请稍后重试');
   } else if (action === 'reset') {
     Modal.confirm({
-      title: '恢复默认桌面布局？',
+      title: '恢复当前桌面的默认布局？',
       content: '卡片会重新按默认顺序排列，文件夹尺寸恢复自动适配。书签和文件夹本身不会被删除。',
       okText: '恢复布局',
       cancelText: '取消',
@@ -974,7 +1482,7 @@ function onGlobalKeydown(event) {
   const modifier = event.ctrlKey || event.metaKey;
   if (!modifier || event.altKey || event.key.toLowerCase() !== 'k') return;
   // 有弹窗时不叠加新的弹窗；搜索已打开时也不重复触发。
-  if (searchOpen.value || settingsOpen.value || folderOpen.value || editorOpen.value) return;
+  if (searchOpen.value || settingsOpen.value || folderOpen.value || editorOpen.value || document.querySelector('.ant-modal-wrap:not([style*="display: none"])')) return;
   event.preventDefault();
   searchOpen.value = true;
 }
@@ -987,6 +1495,16 @@ onMounted(() => {
   window.addEventListener('scroll', onDesktopMenuViewportChange, true);
 });
 onBeforeUnmount(() => {
+  isUnmounted = true;
+  removeDragListeners();
+  removeGroupDragListeners();
+  clearGroupReturnTimer();
+  clearLandingFolder();
+  for (const animation of groupAnimations) animation.cancel();
+  groupAnimations.clear();
+  document.body.classList.remove('is-group-dragging');
+  // 已经松手落在文件夹上的批次继续完成移动，其余拖拽状态随页面卸载直接收起。
+  if (groupDrag.value && groupDrag.value.phase !== 'landing') groupDrag.value = null;
   window.removeEventListener('keydown', onGlobalKeydown);
   document.removeEventListener('pointerdown', onDocumentPointerDown, true);
   document.removeEventListener('keydown', onDocumentKeydown);
@@ -999,10 +1517,15 @@ onBeforeUnmount(() => {
 <style scoped>
 /* ---------- 页面基底 ---------- */
 .home-page {
+  --side-dock-space: 108px;
+  --topbar-offset: max(12px, env(safe-area-inset-top));
+  --topbar-height: 48px;
+  --search-sticky-top: calc(var(--topbar-offset) + var(--topbar-height) + 10px);
   --photo-scrim: linear-gradient(to bottom, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.54) 320px, transparent 600px);
   position: relative;
   min-height: 100vh;
-  overflow-x: hidden;
+  /* 只裁剪横向溢出，让吸顶元素始终跟随窗口滚动。 */
+  overflow-x: clip;
   color: var(--text);
   background-color: var(--bg);
   background-image:
@@ -1065,7 +1588,16 @@ onBeforeUnmount(() => {
 }
 
 .home-page.settings-open {
-  padding-right: calc(var(--settings-width) + 24px);
+  padding-right: 0;
+}
+
+/* 左右侧 Dock 为桌面内容让出边缘空间（容纳基础尺寸与悬停放大后的内伸图标）。 */
+.home-page.has-dock-left {
+  padding-left: var(--side-dock-space);
+}
+
+.home-page.has-dock-right:not(.settings-open) {
+  padding-right: var(--side-dock-space);
 }
 
 @media (max-width: 840px) {
@@ -1074,29 +1606,43 @@ onBeforeUnmount(() => {
     min-height: 0;
   }
 
+  /* 侧边 Dock 垂直居中，窄屏顶栏可使用完整宽度。 */
+  .home-page {
+    --side-dock-space: 88px;
+  }
+
+  .has-dock-left .topbar {
+    margin-left: calc(-1 * var(--side-dock-space));
+  }
+
+  .has-dock-right:not(.settings-open) .topbar {
+    margin-right: calc(-1 * var(--side-dock-space));
+  }
+
   .settings-open .page-shell {
     height: calc(100dvh - var(--settings-height) - 20px);
     min-height: 0;
     overflow-y: auto;
   }
 
-  .settings-open .desktop-main {
+  .settings-open .hero {
     padding-top: 8px;
   }
 
-  .settings-open :is(.hero-search, .section-heading, .selection-bar) {
+  .settings-open :deep(:is(.hero-search, .section-heading, .selection-bar)) {
     display: none;
   }
 }
 
 .page-shell {
   position: relative;
+  container: desktop-shell / inline-size;
   display: flex;
   flex-direction: column;
   width: 100%;
   max-width: 1280px;
   min-height: 100vh;
-  min-height: 100svh;
+  min-height: 100dvh;
   margin: 0 auto;
   padding: 0 clamp(24px, 5.5vw, 76px);
 }
@@ -1104,49 +1650,93 @@ onBeforeUnmount(() => {
 /* ---------- 顶栏 ---------- */
 .topbar {
   position: sticky;
-  top: 12px;
-  z-index: 40;
+  top: var(--topbar-offset);
+  z-index: 80;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-  min-height: 48px;
-  margin-top: 12px;
+  gap: 16px;
+  min-height: var(--topbar-height);
+  margin-top: var(--topbar-offset);
+  pointer-events: none;
 }
 
 .brand {
+  position: relative;
   display: flex;
   align-items: center;
   min-width: 0;
-  gap: 9px;
+  gap: 10px;
+}
+
+/* 书签滚到标题背后时仍保持标题可读。 */
+.home-page:not(.has-photo) .brand:has(.brand-name)::before {
+  content: '';
+  position: absolute;
+  inset: -5px -12px -5px -5px;
+  z-index: -1;
+  border-radius: var(--radius-panel);
+  background: var(--panel-glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+@supports (animation-timeline: scroll()) {
+  .home-page:not(.has-photo) .brand:has(.brand-name)::before {
+    opacity: 0;
+    animation: title-backing linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 48px;
+  }
+}
+
+@keyframes title-backing {
+  to { opacity: 1; }
 }
 
 .brand-mark {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 10%));
 }
+
 .brand-name {
+  min-width: 0;
   margin: 0;
-  max-width: 260px;
   overflow: hidden;
   color: var(--text);
-  font-size: 17.5px;
-  font-weight: 680;
-  letter-spacing: -0.025em;
+  font-size: clamp(1.125rem, 1rem + 0.35vw, 1.3125rem);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.has-photo :is(.brand:has(.brand-name), .page-footer) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel-glass);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  corner-shape: var(--ui-corner-shape);
+}
+
+.has-photo .brand:has(.brand-name) {
+  padding: 4px 14px 4px 4px;
+}
+
 /* Interface chrome uses its own adaptive glass backing; wallpaper text effects stay on the hero. */
-.glass-copy {
+.home-page :deep(.glass-copy) {
   font-family: var(--font-desktop);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 .top-actions {
+  pointer-events: auto;
   flex: none;
   display: flex;
   align-items: center;
@@ -1193,24 +1783,43 @@ onBeforeUnmount(() => {
 .desktop-main {
   flex: 1;
   width: 100%;
-  padding-top: clamp(20px, 5vh, 64px);
 }
 
 .hero {
   display: grid;
   justify-items: center;
+  padding-top: clamp(20px, 5vh, 64px);
   margin-bottom: 24px;
 }
 
-.hero-search {
-  margin: 0 auto clamp(32px, 6vh, 64px);
+.page-shell .hero-search {
+  position: sticky;
+  top: var(--search-sticky-top);
+  z-index: 81;
+  margin: 0 auto clamp(24px, 4vh, 42px);
+}
+
+.desktop-main :deep(:is(.desktop-grid, .top-sites, .desktop-nav, .section-heading) :focus) {
+  scroll-margin-top: calc(var(--search-sticky-top) + 68px);
+}
+
+/* 按扣除侧边 Dock 和页面留白后的宽度判断，给两侧控件各预留 160px。 */
+@container desktop-shell (min-width: 940px) {
+  .brand {
+    max-width: calc((100% - 620px) / 2 - 24px);
+  }
+
+  .hero-search,
+  .desktop-main {
+    --search-sticky-top: calc(var(--topbar-offset) - 4px);
+  }
 }
 
 .widget-section {
   width: 100%;
 }
 
-.section-heading {
+.desktop-main :deep(.section-heading) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1219,7 +1828,7 @@ onBeforeUnmount(() => {
   margin-bottom: 26px;
 }
 
-.heading-main {
+.desktop-main :deep(.heading-main) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1227,19 +1836,13 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.has-photo .heading-main {
+.has-photo .desktop-main :deep(.heading-main) {
   padding: 8px 14px;
   border-radius: var(--radius-control);
   background: var(--panel-glass);
 }
 
-.has-photo .brand {
-  backdrop-filter: var(--glass-blur);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border);
-}
-
-.heading-caption {
+.desktop-main :deep(.heading-caption) {
   color: var(--text-soft);
   font-size: 13px;
   font-weight: 500;
@@ -1248,15 +1851,16 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
-.heading-actions {
+.desktop-main :deep(.heading-actions) {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
   flex-wrap: wrap;
+  max-width: 100%;
   gap: 8px;
 }
 
-.manage-button {
+.desktop-main :deep(.manage-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1276,32 +1880,33 @@ onBeforeUnmount(() => {
   transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
-.manage-button:hover {
+.desktop-main :deep(.manage-button:hover) {
   color: var(--text);
   background: var(--surface-hover);
   border-color: var(--border-strong);
 }
 
-.manage-button:active {
+.desktop-main :deep(.manage-button:active) {
   transform: scale(0.97);
 }
 
-.manage-button.is-active {
+.desktop-main :deep(.manage-button.is-active) {
   border-color: transparent;
   color: #fff;
   background: var(--accent);
 }
 
-:global(.ant-popover .ant-popover-inner) {
+:global(.folder-create-popover .ant-popover-inner) {
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-modal);
   background: var(--menu-glass);
   box-shadow: var(--shadow-md);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
 }
 
-:global(.ant-popover .ant-popover-arrow::before) {
+:global(.folder-create-popover .ant-popover-arrow::before) {
   background: var(--modal-bg);
 }
 
@@ -1309,18 +1914,20 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
 }
 
-.folder-create-input {
+.folder-create .folder-create-input {
   width: 188px;
+  border-radius: var(--radius-control);
 }
 
 .folder-create-submit {
   flex: 0 0 auto;
-  height: 34px;
+  align-self: stretch;
   padding: 0 14px;
   border: 0;
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-control);
   color: #fff;
   background: var(--accent);
   font-size: 13px;
@@ -1352,8 +1959,40 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-.selection-bar span {
+.selection-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
   margin-right: auto;
+}
+
+.selection-summary > [role='status'] {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.selection-drag-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 4px 9px 4px 7px;
+  border-radius: var(--radius-chip);
+  color: color-mix(in srgb, var(--accent) 72%, var(--text));
+  background: rgba(var(--accent-rgb), 0.09);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  animation: selection-tip-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.selection-drag-tip > .anticon {
+  flex: 0 0 auto;
+  font-size: 14px;
 }
 
 .selection-bar button {
@@ -1374,11 +2013,17 @@ onBeforeUnmount(() => {
   position: relative;
 }
 
-.widget-stage-wrap.is-arranging :deep(.add-tile-item) {
-  display: none !important;
+.widget-stage-wrap.is-arranging :deep(.add-tile-item),
+.widget-stage-wrap.is-arranging-group :deep(.add-tile-item) {
+  /* 保留末行高度，避免拖动时滚动位置被浏览器向上夹紧。 */
+  visibility: hidden;
 }
 
-.widget-stage {
+.widget-stage-wrap.is-group-busy .widget-stage {
+  pointer-events: none;
+}
+
+.desktop-main :deep(.desktop-grid) {
   position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--grid-short));
@@ -1392,6 +2037,10 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 2px 0 10px;
   list-style: none;
+}
+
+.widget-stage > :deep([data-entered]) {
+  animation-name: none;
 }
 
 .widget-stage :deep(.widget-ghost) {
@@ -1417,6 +2066,313 @@ onBeforeUnmount(() => {
 .widget-stage :deep(.widget-chosen .widget-surface),
 .widget-stage :deep(.widget-chosen .tile-surface) {
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.18), 0 0 0 2px var(--accent);
+}
+
+/* ---------- 多选集体拖拽 ---------- */
+:global(body.is-group-dragging) {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:global(body.is-group-dragging *) {
+  cursor: grabbing !important;
+}
+
+.widget-stage.is-group-dragging :deep(.tile-item.is-group-source),
+.widget-stage.is-group-dragging :deep(.tile-item.is-group-source.widget-ghost) {
+  opacity: 1 !important;
+}
+
+.widget-stage.is-group-dragging :deep(.tile-item.is-group-source .tile-surface) {
+  outline: 1.5px dashed rgba(var(--accent-rgb), 0.58) !important;
+  outline-offset: -1.5px !important;
+  background: rgba(var(--accent-rgb), 0.075) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.06) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: scale(0.96) !important;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    box-shadow 0.18s ease,
+    outline-color 0.18s ease;
+}
+
+.widget-stage.is-group-dragging :deep(.tile-item.is-group-source .tile-surface::after) {
+  opacity: 0;
+}
+
+.widget-stage.is-group-dragging :deep(.tile-item.is-group-source .tile-link .bookmark-glyph) {
+  opacity: 0;
+}
+
+.widget-stage.is-group-dragging :deep(.tile-item.is-group-source .tile-drag-handle),
+.widget-stage.is-group-dragging :deep(.tile-item.is-group-source .tile-menu-button) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.widget-stage.is-group-dragging :deep(.tile-item.is-group-source .tile-name) {
+  opacity: 0.42;
+}
+
+.group-drag-preview {
+  position: fixed;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 8px 10px 8px 8px;
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  border-radius: 19px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.2),
+    0 3px 10px rgba(0, 0, 0, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  font-family: var(--font-system);
+  pointer-events: none;
+  user-select: none;
+  transform: translate(-50%, -50%) rotate(-1.2deg) scale(1);
+  translate: 0 0;
+  transform-origin: center;
+  will-change: left, top, transform;
+  corner-shape: var(--ui-corner-shape);
+}
+
+.group-drag-preview.is-dragging {
+  animation: group-drag-lift 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    color 0.18s ease,
+    translate 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group-drag-preview.is-over-folder {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 46%, #06152e),
+    color-mix(in srgb, var(--accent) 28%, #04101f)
+  );
+  box-shadow:
+    0 20px 50px rgba(var(--accent-rgb), 0.3),
+    0 6px 18px rgba(3, 12, 28, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: translate(-50%, -50%) rotate(0deg) scale(1.06);
+  /* 悬停文件夹时上提浮层，露出文件夹里的“放入 N 个”提示，避免浮层盖住落点反馈 */
+  translate: 0 -64px;
+}
+
+.group-drag-stack {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.group-drag-glyph {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  margin-left: -10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-solid);
+  box-shadow:
+    0 3px 9px rgba(0, 0, 0, 0.18),
+    0 0 0 2px color-mix(in srgb, var(--surface-solid) 92%, transparent);
+  transform: rotate(calc((var(--glyph-index, 0) - 1) * 6deg));
+  transform-origin: 50% 85%;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+  corner-shape: var(--ui-corner-shape);
+}
+
+.group-drag-glyph:first-child {
+  margin-left: 0;
+}
+
+.group-drag-preview.is-over-folder .group-drag-glyph {
+  background: #fff;
+  box-shadow:
+    0 3px 9px rgba(0, 0, 0, 0.22),
+    0 0 0 2px rgba(255, 255, 255, 0.26);
+}
+
+.group-drag-copy {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  max-width: 196px;
+}
+
+.group-drag-copy strong {
+  overflow: hidden;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0.005em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-drag-copy > span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.18s ease;
+}
+
+.group-drag-preview.is-over-folder .group-drag-copy > span {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.group-drag-count {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 26px;
+  height: 26px;
+  margin-left: 1px;
+  padding: 0 7px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.group-drag-preview.is-over-folder .group-drag-count {
+  color: color-mix(in srgb, var(--accent) 30%, #06152e);
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  animation: group-drag-count-bump 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group-drag-preview.is-landing {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.68) rotate(0deg);
+  translate: 0 0;
+  transition:
+    left 0.2s cubic-bezier(0.3, 0.8, 0.2, 1),
+    top 0.2s cubic-bezier(0.3, 0.8, 0.2, 1),
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease,
+    translate 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group-drag-preview.is-returning {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.82) rotate(0deg);
+  translate: 0 0;
+  transition:
+    left 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease 0.08s,
+    translate 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group-drop-flyers {
+  position: fixed;
+  inset: 0;
+  z-index: 1290;
+  pointer-events: none;
+}
+
+.group-drop-flyer {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-widget);
+  background: var(--surface-solid);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.16),
+    inset 0 0 0 1.5px rgba(var(--accent-rgb), 0.52);
+  font-family: var(--font-system);
+  will-change: transform, opacity;
+  transform-origin: center;
+  corner-shape: var(--ui-corner-shape);
+}
+
+.group-drop-flyer::after {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--surface-solid);
+  border-radius: 50%;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  content: '✓';
+  font: 700 14px/1 var(--font-system);
+}
+
+.group-drop-flyer :deep(.bookmark-glyph) {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.08));
+}
+
+@keyframes selection-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.97);
+  }
+}
+
+@keyframes group-drag-lift {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.82) rotate(-2deg);
+  }
+
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.035) rotate(-1.2deg);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(-1.2deg);
+  }
+}
+
+@keyframes group-drag-count-bump {
+  0% {
+    transform: scale(0.8);
+  }
+
+  55% {
+    transform: scale(1.16);
+  }
+
+  100% {
+    transform: scale(1);
+  }
 }
 
 /* ---------- 空桌面 ---------- */
@@ -1711,48 +2667,65 @@ onBeforeUnmount(() => {
 
 /* ---------- 页脚 ---------- */
 .page-footer {
+  align-self: center;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 20px;
-  margin-top: auto;
-  padding: 32px 0 24px;
+  gap: 6px;
+  max-width: min(100%, 42rem);
+  margin: 28px 0 max(24px, env(safe-area-inset-bottom));
+  text-align: center;
 }
 
-.footer-copy,
-.footer-meta {
-  display: flex;
-  align-items: center;
-  min-width: 0;
+/* 空桌面自带底部留白，书签网格则需要给卡片名称留出空间。 */
+.desktop-main:has(.empty-desktop) + .page-footer {
+  margin-top: 8px;
+}
+
+.has-dock-bottom .page-footer {
+  /* 使用 Dock 实际图标尺寸，窄屏自动缩小时仍保持 16px 间距。 */
+  margin-bottom: calc(var(--dock-bottom) + 2 * var(--dock-padding) + var(--dock-size) + 16px);
+}
+
+.has-photo .page-footer {
+  padding: 8px clamp(8px, 2vw, 16px);
+}
+
+.footer-copy {
+  margin: 0;
   overflow-wrap: anywhere;
-  color: var(--muted);
-  font-size: 13px;
+  text-wrap: balance;
+  color: var(--text-soft);
+  font-size: 0.8125rem;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.55;
   letter-spacing: 0.01em;
 }
 
 .footer-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 9px;
-  margin-left: auto;
+  gap: 4px 8px;
+  color: var(--faint);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
-.has-photo :is(.footer-copy, .footer-meta, .brand) {
-  padding: 6px 12px;
-  border-radius: var(--radius-panel);
-  color: var(--text);
-  background: var(--panel-glass);
+.has-photo .footer-meta {
+  color: var(--muted);
+}
+
+.has-photo .kbd {
+  color: var(--text-soft);
 }
 
 .footer-shortcut {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: var(--text);
-  font-weight: 620;
-  letter-spacing: -0.005em;
 }
 
 .footer-shortcut > span {
@@ -1762,26 +2735,25 @@ onBeforeUnmount(() => {
 .kbd {
   display: inline-grid;
   place-items: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  color: var(--text-soft);
-  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  min-width: 1.25rem;
+  min-height: 1.25rem;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--soft-fill);
   font-family: var(--font-system);
-  font-size: 11.5px;
+  font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1;
 }
 
 .footer-sep {
-  width: 1px;
-  height: 13px;
-  margin: 0 2px;
-  background: var(--border-strong);
-  opacity: 0.75;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
 }
 
 /* ---------- 桌面右键菜单 ---------- */
@@ -1867,36 +2839,6 @@ onBeforeUnmount(() => {
   background: var(--border);
 }
 
-.desktop-menu-range-label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px 3px;
-  color: var(--text-soft);
-  font-size: 13px;
-}
-
-.desktop-menu-range-label output {
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.desktop-menu-range {
-  display: block;
-  width: calc(100% - 16px);
-  height: 22px;
-  margin: 0 8px 4px;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.desktop-menu-range:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-radius: 5px;
-}
-
 .desktop-menu-pop-enter-active,
 .desktop-menu-pop-leave-active {
   transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -1914,15 +2856,27 @@ onBeforeUnmount(() => {
     padding-inline: clamp(18px, 5vw, 36px);
   }
 
-  .desktop-main {
+  .hero {
     padding-top: 28px;
   }
 }
 
 @media (max-width: 640px) {
+  .home-page {
+    --topbar-height: 54px;
+  }
+
   .topbar {
-    flex-wrap: nowrap;
     gap: 8px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
   }
 
   .icon-button {
@@ -1930,16 +2884,15 @@ onBeforeUnmount(() => {
     height: 44px;
   }
 
-  .manage-button {
+  .desktop-main :deep(.manage-button) {
     height: 44px;
   }
 
-  .section-heading {
+  .desktop-main :deep(.section-heading) {
     align-items: flex-start;
     flex-direction: column;
     gap: 14px;
   }
-
 }
 
 @media (max-width: 520px) {
@@ -1947,11 +2900,7 @@ onBeforeUnmount(() => {
     padding-inline: 16px;
   }
 
-  .brand-name {
-    max-width: 160px;
-  }
-
-  .heading-caption {
+  .desktop-main :deep(.heading-caption) {
     width: 100%;
   }
 
@@ -1969,15 +2918,38 @@ onBeforeUnmount(() => {
     height: 44px;
     padding: 0 12px;
   }
+}
 
-  .page-footer {
-    align-items: center;
-    flex-direction: column;
-    padding-top: 28px;
+/* 纵向空间不足时，优先收紧空桌面的装饰间距，保留操作按钮和页脚。 */
+@media (max-height: 910px) {
+  .empty-desktop {
+    padding-block: 10px;
   }
 
-  .footer-meta {
-    margin-left: 0;
+  .empty-actions {
+    margin-top: 16px;
+  }
+}
+
+@media (max-height: 850px) {
+  .page-shell:has(.empty-desktop) .hero,
+  .has-dock-bottom .hero {
+    padding-top: 10px;
+  }
+
+  .has-dock-bottom .hero-search {
+    margin-bottom: 20px;
+  }
+
+  .has-dock-bottom .empty-visual {
+    margin-block: -16px -2px;
+    transform: scale(0.6);
+  }
+}
+
+@media (max-height: 760px) {
+  .has-dock-bottom .empty-visual {
+    display: none;
   }
 }
 
@@ -1987,7 +2959,7 @@ onBeforeUnmount(() => {
   }
 
   .icon-button,
-  .manage-button,
+  .desktop-main :deep(.manage-button),
   .hidden-chip,
   .primary-button,
   .secondary-button,
@@ -1997,6 +2969,25 @@ onBeforeUnmount(() => {
 
   .empty-desktop {
     animation: none;
+  }
+
+  .selection-drag-tip,
+  .group-drag-preview,
+  .group-drag-preview.is-over-folder .group-drag-count {
+    animation: none;
+  }
+
+  .group-drag-preview,
+  .group-drop-flyer {
+    transition: none !important;
+  }
+
+  .group-drop-flyers {
+    display: none;
+  }
+
+  .widget-stage.is-group-dragging :deep(.tile-item.is-group-source .tile-surface) {
+    transition: none;
   }
 }
 
@@ -2081,7 +3072,7 @@ onBeforeUnmount(() => {
 .merge-folder-confirm {
   height: 36px;
   padding: 0 17px;
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-control);
   font-family: inherit;
   font-size: 13px;
   font-weight: 550;

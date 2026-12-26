@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue';
+import { ACTIVE_PAGE_KEY, createPage, LAYOUT_KEY } from '@/utils/bookmarkPlan';
 import { defineStore } from 'pinia';
 import db, { getDB, STORES } from '@/utils/db';
 import { sameSiteIcon, siteIconHint } from '@/utils/favicon';
@@ -11,7 +12,7 @@ import {
 } from '@/utils/link';
 
 const BACKUP_FORMAT = 'ytab-local-backup';
-const BACKUP_VERSION = 3;
+const BACKUP_VERSION = 4;
 
 function cleanGroupName(value) {
   return String(value ?? '').trim().replace(/\s+/g, ' ');
@@ -169,27 +170,45 @@ export const useDataStore = defineStore('data', () => {
     settings.value = { ...settings.value, [key]: value };
   }
 
-  function newGroup(rawName) {
+  /** 变更当前桌面时和布局一起提交，旧标签页不能覆盖其他页的新布局。 */
+  async function saveLayout(value, selectedId) {
+    const database = await getDB();
+    const tx = database.transaction(STORES.SETTINGS, 'readwrite');
+    const current = await tx.store.get(LAYOUT_KEY);
+    if (current?.value?.savedAt !== getSetting(LAYOUT_KEY)?.savedAt) {
+      throw new Error('其他标签页已更新桌面，请刷新后重试');
+    }
+    await tx.store.put({ key: LAYOUT_KEY, value, description: '多桌面布局' });
+    if (selectedId !== undefined) {
+      await tx.store.put({ key: ACTIVE_PAGE_KEY, value: selectedId, description: '上次打开的桌面' });
+    }
+    await tx.done;
+    const next = { ...settings.value, [LAYOUT_KEY]: value };
+    if (selectedId !== undefined) next[ACTIVE_PAGE_KEY] = selectedId;
+    settings.value = next;
+  }
+
+  function newGroup(rawName, scope) {
     const name = cleanGroupName(rawName);
     if (!name) throw new Error('文件夹名称不能为空');
     if (Array.from(name).length > 40) throw new Error('文件夹名称最多 40 个字符');
-    if (groups.value.some((group) => group.name.toLowerCase() === name.toLowerCase())) {
+    if (groups.value.some((group) => (!scope || scope.has(group.id)) && group.name.toLowerCase() === name.toLowerCase())) {
       throw new Error('已经存在同名文件夹');
     }
     const sort = Math.max(-1, ...groups.value.map((group) => Number(group.sort) || 0)) + 1;
     return { name, sort };
   }
 
-  async function addGroup(rawName) {
-    const saved = await db.add(STORES.GROUPS, newGroup(rawName));
+  async function addGroup(rawName, scope) {
+    const saved = await db.add(STORES.GROUPS, newGroup(rawName, scope));
     groups.value = sortGroups([...groups.value, saved]);
     return saved;
   }
 
-  async function updateDesktopBookmarks(ids, action, name) {
+  async function updateDesktopBookmarks(ids, action, name, scope) {
     const selected = new Set(ids.map(Number));
     if (!selected.size || !['group', 'delete'].includes(action)) throw new Error('请选择桌面书签');
-    const group = action === 'group' ? newGroup(name) : null;
+    const group = action === 'group' ? newGroup(name, scope) : null;
     const database = await getDB();
     const transaction = database.transaction([STORES.URLS, STORES.GROUPS], 'readwrite');
     const store = transaction.objectStore(STORES.URLS);
@@ -219,12 +238,12 @@ export const useDataStore = defineStore('data', () => {
     return group;
   }
 
-  async function renameGroup(id, rawName) {
+  async function renameGroup(id, rawName, scope) {
     const groupId = Number(id);
     const name = cleanGroupName(rawName);
     if (!name) throw new Error('文件夹名称不能为空');
     if (Array.from(name).length > 40) throw new Error('文件夹名称最多 40 个字符');
-    if (groups.value.some((group) => group.id !== groupId && group.name.toLowerCase() === name.toLowerCase())) {
+    if (groups.value.some((group) => group.id !== groupId && (!scope || scope.has(group.id)) && group.name.toLowerCase() === name.toLowerCase())) {
       throw new Error('已经存在同名文件夹');
     }
     const existing = groups.value.find((group) => Number(group.id) === groupId);
@@ -264,6 +283,96 @@ export const useDataStore = defineStore('data', () => {
     return saved;
   }
 
+  /** 将确认过的归类结果、文件夹和多桌面布局放在同一笔事务里提交。 */
+  async function importBrowserBookmarks(plan) {
+    const { desktops, sourceGroupId } = plan;
+    if (!plan.count) throw new Error('没有需要整理的书签');
+    const database = await getDB();
+    const tx = database.transaction([STORES.GROUPS, STORES.URLS, STORES.SETTINGS], 'readwrite');
+    const groupStore = tx.objectStore(STORES.GROUPS);
+    const urlStore = tx.objectStore(STORES.URLS);
+    const settingStore = tx.objectStore(STORES.SETTINGS);
+    const changed = new Error('书签或桌面已变动，请刷新后重新预览');
+    const now = new Date().toISOString();
+    let created = 0;
+    let firstPageId;
+    try {
+      const [saved, allGroups, allUrls] = await Promise.all([
+        settingStore.get(LAYOUT_KEY), groupStore.getAll(), urlStore.getAll(),
+      ]);
+      const layout = saved?.value;
+      if (!layout || layout.savedAt !== plan.savedAt) throw changed;
+      const byId = new Map(allGroups.map((group) => [group.id, group]));
+      const existingUrls = new Set(allUrls.map((entry) => normalizeUrl(entry.url)));
+      const counts = new Map();
+      const nextOrder = new Map();
+      const original = new Map();
+      for (const entry of allUrls) {
+        const id = entry.group_id;
+        counts.set(id, (counts.get(id) || 0) + 1);
+        const order = Number.isFinite(Number(entry.sort_order)) ? Number(entry.sort_order) : Number(entry.id);
+        nextOrder.set(id, Math.max(nextOrder.get(id) || 0, order + 1));
+        if (sourceGroupId != null && id === sourceGroupId) original.set(entry.id, entry);
+      }
+
+      let sort = allGroups.reduce((max, group) => Math.max(max, Number(group.sort) || 0), -1) + 1;
+      for (const target of desktops) {
+        let page = layout.pages.find((item) => item.id === target.id);
+        if (!page) {
+          if (target.id) throw changed;
+          page = createPage(target.name);
+          layout.pages.push(page);
+        }
+        page.topic = target.topic;
+        firstPageId ||= page.id;
+        for (const folder of target.folders) {
+          let groupId = folder.id;
+          if (groupId == null) {
+            groupId = await groupStore.add({ name: folder.name, sort: sort++, created_at: now });
+            page.items.push({ type: 'folder', groupId, autoSize: true });
+            created++;
+          } else if (byId.get(groupId)?.name !== folder.name || (counts.get(groupId) || 0) !== folder.previous) {
+            throw changed;
+          }
+
+          let order = nextOrder.get(groupId) || 0;
+          for (const entry of folder.entries) {
+            const position = { group_id: groupId, sort_order: order++ };
+            if (sourceGroupId != null) {
+              const record = original.get(entry.id);
+              if (!record || record.url !== entry.url || record.name !== entry.name) throw changed;
+              await urlStore.put({ ...record, ...position });
+              original.delete(entry.id);
+            } else {
+              const bookmark = normalizeBookmark({ name: entry.name, url: entry.url });
+              if (existingUrls.has(bookmark.url)) throw changed;
+              existingUrls.add(bookmark.url);
+              await urlStore.add({ ...bookmark, ...position, sourcePath: entry.sourcePath || '', created_at: now });
+            }
+          }
+        }
+      }
+      if (sourceGroupId != null) {
+        if (original.size || !byId.has(sourceGroupId)) throw changed;
+        await groupStore.delete(sourceGroupId);
+        for (const page of layout.pages) {
+          page.items = page.items.filter((item) => item.groupId !== sourceGroupId);
+          page.hiddenIds = page.hiddenIds.filter((id) => id !== sourceGroupId);
+        }
+      }
+      layout.savedAt = now;
+      await settingStore.put(saved);
+      await settingStore.put({ key: ACTIVE_PAGE_KEY, value: firstPageId });
+      await tx.done;
+    } catch (error) {
+      try { tx.abort(); } catch {}
+      await tx.done.catch(() => {});
+      throw error;
+    }
+    await load();
+    return { groups: created, bookmarks: plan.count, skipped: plan.skipped };
+  }
+
   async function updateBookmark(id, payload) {
     const existing = urls.value.find((bookmark) => Number(bookmark.id) === Number(id));
     if (!existing) throw new Error('书签不存在或已被删除');
@@ -298,6 +407,50 @@ export const useDataStore = defineStore('data', () => {
     return saved;
   }
 
+  /**
+   * 把多枚桌面书签一次放进已有文件夹。
+   * 追加到目标文件夹末尾，同时保留书签原有内容与图标。
+   */
+  async function moveBookmarksToGroup(ids, groupId) {
+    const target = normalizeGroupId(groupId);
+    if (target === null || !groupById.value.has(target)) throw new Error('目标文件夹不存在');
+    const selected = [...new Set(
+      (ids || []).map(Number).filter((id) => Number.isFinite(id) && id > 0),
+    )];
+    if (!selected.length) throw new Error('请选择要移动的书签');
+
+    const database = await getDB();
+    const transaction = database.transaction(STORES.URLS, 'readwrite');
+    const store = transaction.objectStore(STORES.URLS);
+    const updates = new Map();
+    try {
+      const allRecords = await store.getAll();
+      const records = await Promise.all(selected.map((id) => store.get(id)));
+      if (records.some((record) => !record || record.group_id != null)) {
+        throw new Error('所选书签已变动，请刷新后重试');
+      }
+      const members = allRecords.filter((record) => normalizeGroupId(record.group_id) === target);
+      const lastOrder = members.reduce((max, record) => {
+        const order = Number.isFinite(Number(record.sort_order))
+          ? Number(record.sort_order)
+          : Number(record.id) || 0;
+        return Math.max(max, order);
+      }, -1);
+      await Promise.all(records.map((record, index) => {
+        const updated = { ...record, group_id: target, sort_order: lastOrder + 1 + index };
+        updates.set(Number(record.id), updated);
+        return store.put(updated);
+      }));
+      await transaction.done;
+    } catch (error) {
+      try { transaction.abort(); } catch {}
+      await transaction.done.catch(() => {});
+      throw error;
+    }
+    urls.value = urls.value.map((record) => updates.get(Number(record.id)) || record);
+    return [...updates.values()];
+  }
+
   /** 保存文件夹内的子项顺序；不影响桌面卡片布局。 */
   async function reorderGroupBookmarks(groupId, orderedIds) {
     const target = normalizeGroupId(groupId);
@@ -328,14 +481,14 @@ export const useDataStore = defineStore('data', () => {
     }
   }
 
-  function searchBookmarks(query) {
+  function searchBookmarks(query, locationFor) {
     const needle = String(query ?? '').trim().toLowerCase();
     if (!needle) return [];
     return urls.value.filter((bookmark) => {
       const groupName = bookmark.group_id == null
         ? '桌面'
         : groupById.value.get(Number(bookmark.group_id))?.name || '';
-      return [bookmark.name, bookmark.url, groupName]
+      return [bookmark.name, bookmark.url, groupName, bookmark.sourcePath, locationFor?.(bookmark)]
         .filter(Boolean)
         .some((text) => String(text).toLowerCase().includes(needle));
     });
@@ -448,14 +601,17 @@ export const useDataStore = defineStore('data', () => {
     load,
     init,
     setSetting,
+    saveLayout,
     addGroup,
     renameGroup,
     dissolveGroup,
     addBookmark,
+    importBrowserBookmarks,
     updateBookmark,
     deleteBookmark,
     updateDesktopBookmarks,
     moveBookmark,
+    moveBookmarksToGroup,
     reorderGroupBookmarks,
     searchBookmarks,
     exportData,

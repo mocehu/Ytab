@@ -3,22 +3,36 @@
  *
  * 所有尺寸都由四个基础 token 推导，组件本身不写死宽高：
  *   short = 2 × pad + child
- *   long  = 2 × short + outer
- *
- * 短边直接由子项推导（1×1 卡片恰好装下 child 见方的子项）；长边则取
- * 「两格 + 一个组件间距」，这样 1×2 / 2×1 / 2×2 都能严格落在同一套网格线上，
- * 不会出现参考文件里“外边缘对不齐”的问题。长边卡片里的子项仍保持正方形、
- * 四边等距，只是边长略小于单格卡片（3 个 1fr 子项自动等分）。
+ *   跨 n 格的边长 = n × short + (n − 1) × outer
+ *   对应的子项数 = 2 × n − 1
  */
-
-export const GRID_SIZES = Object.freeze(['1x1', '1x2', '2x1', '2x2']);
-
-export const GRID_LAYOUTS = Object.freeze({
-  '1x1': Object.freeze({ cols: 1, rows: 1, name: '单格', hint: '1 个书签' }),
-  '1x2': Object.freeze({ cols: 1, rows: 3, name: '竖版', hint: '纵向 3 个' }),
-  '2x1': Object.freeze({ cols: 3, rows: 1, name: '横版', hint: '横向 3 个' }),
-  '2x2': Object.freeze({ cols: 3, rows: 3, name: '大格', hint: '九宫格 9 个' }),
+const GRID_LAYOUT_NAMES = Object.freeze({
+  '1x1': ['单格', '1 个书签'],
+  '1x2': ['竖版', '纵向 3 个'],
+  '2x1': ['横版', '横向 3 个'],
+  '2x2': ['大格', '九宫格 9 个'],
+  '1x3': ['长竖版', '纵向 5 个'],
+  '3x1': ['长横版', '横向 5 个'],
+  '2x3': ['高大格', '3 × 5 个'],
+  '3x2': ['宽大格', '5 × 3 个'],
+  '3x3': ['超大格', '25 个书签'],
 });
+
+export const GRID_SIZES = Object.freeze(Object.keys(GRID_LAYOUT_NAMES));
+export const MAX_GRID_SPAN = 3;
+
+export const GRID_LAYOUTS = Object.freeze(Object.fromEntries(GRID_SIZES.map((size) => {
+  const [spanCols, spanRows] = size.split('x').map(Number);
+  const [name, hint] = GRID_LAYOUT_NAMES[size];
+  return [size, Object.freeze({
+    spanCols,
+    spanRows,
+    cols: spanCols * 2 - 1,
+    rows: spanRows * 2 - 1,
+    name,
+    hint,
+  })];
+})));
 
 export const GRID_TOKEN_KEYS = Object.freeze(['child', 'pad', 'inner', 'outer']);
 
@@ -78,9 +92,18 @@ export function deriveGridMetrics(input) {
 
 export function dimensionsForSize(size, metrics) {
   const layout = getLayout(size);
-  const width = layout.cols === 3 ? metrics.long : metrics.short;
-  const height = layout.rows === 3 ? metrics.long : metrics.short;
+  const width = layout.spanCols * metrics.short + (layout.spanCols - 1) * metrics.outer;
+  const height = layout.spanRows * metrics.short + (layout.spanRows - 1) * metrics.outer;
   return { width, height };
+}
+
+/** 窄屏临时缩减列数，保留用户保存的桌面尺寸。 */
+export function fitFolderSize(size, maxCols) {
+  const { spanCols, spanRows } = getLayout(size);
+  if (spanCols <= maxCols) return size;
+  // 横向文件夹能旋转放下时，保留原有的书签容量。
+  if (spanRows <= maxCols) return `${spanRows}x${spanCols}`;
+  return `${maxCols}x${spanRows}`;
 }
 
 /** 把 token 写成全局 CSS 变量，所有网格组件都只读取这些变量。 */
@@ -102,13 +125,15 @@ export function computeAutoSize(count) {
   const total = Math.max(0, Number(count) || 0);
   if (total <= 1) return '1x1';
   if (total <= 3) return '2x1';
-  return '2x2';
+  if (total <= 9) return '2x2';
+  if (total <= 15) return '3x2';
+  return '3x3';
 }
 
 /**
  * 将一个分组的书签装入固定容量的子项。
  * 超出容量时保留「查看全部」入口；还有空位时只补一个「添加」入口。
- * 返回的描述可直接用于渲染 1/3/9 个等大方格子。
+ * 返回的描述可直接用于渲染任意支持尺寸中的等大方格子。
  */
 export function buildWidgetSlots(bookmarks, size) {
   const layout = getLayout(size);

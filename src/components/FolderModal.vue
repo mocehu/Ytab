@@ -1,140 +1,164 @@
 <template>
   <a-modal
     v-model:open="visible"
-    :width="680"
+    :width="720"
     centered
     wrap-class-name="ytab-modal folder-modal"
     :footer="null"
   >
-    <template #title>
-      <div class="modal-heading">
-        <span class="modal-heading-icon"><FolderOutlined /></span>
-        <span>
-          <span class="modal-heading-title">{{ group?.name || '文件夹' }}</span>
-          <span class="modal-heading-desc">{{ group ? `${bookmarks.length} 个书签 · 全部保存在本机` : '这个文件夹可能已被删除' }}</span>
+    <div class="folder-window" :style="theme.iconCardStyle">
+      <header class="folder-heading">
+        <span class="folder-heading-icon"><FolderOutlined /></span>
+        <span class="folder-heading-copy">
+          <span class="folder-heading-title">{{ group?.name || '文件夹' }}</span>
+          <span class="folder-heading-desc">{{
+            group ? `${bookmarks.length} 个书签` : '这个文件夹可能已被删除'
+          }}</span>
         </span>
-      </div>
-    </template>
+      </header>
 
-    <template v-if="group">
-      <div class="folder-toolbar">
-        <a-input v-model:value="query" size="large" allow-clear placeholder="在当前文件夹中筛选…">
-          <template #prefix><SearchOutlined class="toolbar-search-icon" /></template>
-        </a-input>
-        <a-button type="primary" size="large" @click="openAdd"><PlusOutlined /> 添加书签</a-button>
-      </div>
-
-      <template v-if="filtered.length">
-        <div class="folder-order-hint">
-          <HolderOutlined />
-          <span>{{ query.trim() ? '筛选时暂不能排序，清除筛选后可拖动卡片整理' : '拖动卡片左上角手柄排序 · 右上角 − 可将任意书签移回桌面' }}</span>
+      <template v-if="group">
+        <div class="folder-toolbar">
+          <a-input v-model:value="query" size="large" allow-clear placeholder="在当前文件夹中筛选…">
+            <template #prefix><SearchOutlined class="toolbar-search-icon" /></template>
+          </a-input>
+          <a-button type="primary" size="large" @click="openAdd"><PlusOutlined /> 添加书签</a-button>
         </div>
-        <div class="folder-scroll">
-          <VueDraggable
-            :model-value="gridBookmarks"
-            class="folder-grid"
-            item-key="id"
-            :animation="240"
-            :disabled="Boolean(query.trim())"
-            handle=".card-drag"
-            :force-fallback="true"
-            :fallback-on-body="true"
-            :fallback-tolerance="5"
-            fallback-class="ytab-drag-preview"
-            ghost-class="card-ghost"
-            chosen-class="card-chosen"
-            drag-class="card-dragging"
-            @update:model-value="handleGridUpdate"
-          >
-            <div v-for="bookmark in gridBookmarks" :key="bookmark.id" class="folder-card">
-              <button
-                type="button"
-                class="card-drag"
-                title="按住拖动排序"
-                :aria-label="`拖动 ${bookmark.name} 调整顺序`"
-                @click.stop
+
+        <template v-if="filtered.length">
+          <div class="folder-order-hint">
+            <HolderOutlined />
+            <span>{{
+              query.trim()
+                ? '筛选时暂不能排序，清除筛选后可拖动图标整理'
+                : '拖动左上角手柄排序 · 右键书签可编辑、固定到 Dock 或删除 · 右上角 − 移回桌面'
+            }}</span>
+          </div>
+          <div class="folder-scroll">
+            <VueDraggable
+              :model-value="gridBookmarks"
+              class="folder-grid"
+              item-key="id"
+              :animation="240"
+              :disabled="Boolean(query.trim())"
+              handle=".card-drag"
+              :force-fallback="true"
+              :fallback-on-body="true"
+              :fallback-tolerance="5"
+              fallback-class="ytab-drag-preview"
+              ghost-class="card-ghost"
+              chosen-class="card-chosen"
+              drag-class="card-dragging"
+              @update:model-value="handleGridUpdate"
+            >
+              <div
+                v-for="bookmark in gridBookmarks"
+                :key="bookmark.id"
+                class="folder-card"
+                :class="{ 'is-menu-open': menuOpen && menuBookmarkId === bookmark.id }"
+                @contextmenu.prevent.stop="openBookmarkContextMenu(bookmark, $event)"
               >
-                <HolderOutlined />
-              </button>
-              <button type="button" class="card-open" :title="`打开 ${bookmark.name}`" @click="openBookmark(bookmark)">
-                <span class="card-icon"><BookmarkGlyph :bookmark="bookmark" :size="52" /></span>
-                <span class="card-name">{{ bookmark.name }}</span>
-                <span class="card-host">{{ bookmarkHost(bookmark.url) }}</span>
-              </button>
-              <button
-                type="button"
-                class="card-remove"
-                title="移出文件夹，放回桌面"
-                :aria-label="`把「${bookmark.name}」移出文件夹，放回桌面`"
-                @click.stop="moveToDesktop(bookmark)"
-              >
-                <MinusOutlined />
-              </button>
-              <div class="card-tools">
-                <button type="button" title="编辑书签" aria-label="编辑书签" @click.stop="emit('edit', bookmark)">
-                  <EditOutlined />
-                </button>
-                <a-popconfirm
-                  title="删除这个书签？"
-                  ok-text="删除"
-                  cancel-text="取消"
-                  :ok-button-props="{ danger: true }"
-                  @confirm="removeBookmark(bookmark)"
+                <button
+                  type="button"
+                  class="card-drag"
+                  title="按住拖动排序"
+                  :aria-label="`拖动 ${bookmark.name} 调整顺序`"
+                  @click.stop
                 >
-                  <button type="button" class="is-danger" title="删除书签" aria-label="删除书签" @click.stop>
-                    <DeleteOutlined />
+                  <HolderOutlined />
+                </button>
+                <button
+                  type="button"
+                  class="card-open"
+                  :title="`打开 ${bookmark.name}`"
+                  :aria-label="`打开 ${bookmark.name}`"
+                  @click="openBookmark(bookmark)"
+                >
+                  <span class="card-icon"><BookmarkGlyph :bookmark="bookmark" :size="56" fill /></span>
+                  <span class="card-name">{{ bookmark.name }}</span>
+                </button>
+                <div class="card-quick-actions">
+                  <button
+                    type="button"
+                    class="card-menu"
+                    :class="{ 'is-open': menuOpen && menuBookmarkId === bookmark.id }"
+                    :aria-expanded="menuOpen && menuBookmarkId === bookmark.id"
+                    aria-haspopup="menu"
+                    :aria-label="`${bookmark.name} 的书签设置`"
+                    title="书签设置"
+                    @click.stop="toggleBookmarkMenu(bookmark, $event)"
+                  >
+                    <EllipsisOutlined />
                   </button>
-                </a-popconfirm>
+                  <button
+                    type="button"
+                    class="card-remove"
+                    title="移出文件夹，放回桌面"
+                    :aria-label="`把「${bookmark.name}」移出文件夹，放回桌面`"
+                    @click.stop="moveToDesktop(bookmark)"
+                  >
+                    <MinusOutlined />
+                  </button>
+                </div>
               </div>
-            </div>
-          </VueDraggable>
+            </VueDraggable>
+          </div>
+        </template>
+
+        <div v-else class="folder-empty">
+          <div class="folder-empty-art"><FolderOutlined /></div>
+          <template v-if="query.trim()">
+            <strong>没有匹配“{{ query.trim() }}”的书签</strong>
+            <p>试试名称、网址中的其他关键词。</p>
+            <a-button type="text" @click="query = ''">清除筛选</a-button>
+          </template>
+          <template v-else>
+            <strong>这个文件夹还是空的</strong>
+            <a-button type="primary" @click="openAdd"><PlusOutlined /> 添加第一个书签</a-button>
+          </template>
         </div>
       </template>
 
       <div v-else class="folder-empty">
         <div class="folder-empty-art"><FolderOutlined /></div>
-        <template v-if="query.trim()">
-          <strong>没有匹配“{{ query.trim() }}”的书签</strong>
-          <p>试试名称、网址中的其他关键词。</p>
-          <a-button type="text" @click="query = ''">清除筛选</a-button>
-        </template>
-        <template v-else>
-          <strong>这个文件夹还是空的</strong>
-          <p>添加第一个书签，它就会成为这个文件夹里的快捷入口。</p>
-          <a-button type="primary" @click="openAdd"><PlusOutlined /> 添加第一个书签</a-button>
-        </template>
+        <strong>找不到这个文件夹</strong>
+        <p>它可能已在设置中被删除。</p>
       </div>
-    </template>
-
-    <div v-else class="folder-empty">
-      <div class="folder-empty-art"><FolderOutlined /></div>
-      <strong>找不到这个文件夹</strong>
-      <p>它可能已在设置中被删除。</p>
     </div>
 
-    <div v-if="group && bookmarks.length" class="folder-footnote">
-      <LockOutlined /> 点击书签将在新标签页打开 · 所有操作只在本地生效
-    </div>
+    <BookmarkActionMenu
+      ref="actionMenuRef"
+      :open="menuOpen"
+      :bookmark="menuBookmark"
+      :position="menuPosition"
+      :align="menuAlign"
+      show-move-out
+      @update:open="handleMenuOpenChange"
+      @edit="handleMenuEdit"
+      @move-out="moveToDesktop"
+      @changed="emit('changed')"
+    />
   </a-modal>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { message } from 'ant-design-vue';
 import { VueDraggable } from 'vue-draggable-plus';
 import {
-  DeleteOutlined,
-  EditOutlined,
+  EllipsisOutlined,
   FolderOutlined,
   HolderOutlined,
-  LockOutlined,
   MinusOutlined,
   PlusOutlined,
   SearchOutlined,
 } from '@ant-design/icons-vue';
+import BookmarkActionMenu from '@/components/BookmarkActionMenu.vue';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import useDataStore from '@/stores/modules/data';
 import useDesktopStore from '@/stores/modules/desktop';
+import useDockStore from '@/stores/modules/dock';
+import useThemeStore from '@/stores/modules/theme';
 import { openUrl } from '@/utils/link';
 
 const props = defineProps({
@@ -145,9 +169,18 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'add', 'edit', 'changed']);
 const data = useDataStore();
 const desktop = useDesktopStore();
+const dock = useDockStore();
+const theme = useThemeStore();
 
 const query = ref('');
 const gridBookmarks = ref([]);
+const actionMenuRef = ref(null);
+const menuOpen = ref(false);
+const menuBookmark = ref(null);
+const menuBookmarkId = ref(null);
+const menuPosition = ref(null);
+const menuAlign = ref('left');
+let menuTriggerEl = null;
 
 const visible = computed({
   get: () => props.open,
@@ -164,10 +197,21 @@ const filtered = computed(() => {
   );
 });
 
+function closeBookmarkMenu() {
+  menuOpen.value = false;
+  menuBookmarkId.value = null;
+}
+
 watch(
   filtered,
   (list) => {
     gridBookmarks.value = [...list];
+    if (
+      menuOpen.value &&
+      !list.some((bookmark) => Number(bookmark.id) === Number(menuBookmarkId.value))
+    ) {
+      closeBookmarkMenu();
+    }
   },
   { immediate: true },
 );
@@ -175,27 +219,22 @@ watch(
 watch(
   () => props.open,
   (open) => {
-    if (open) query.value = '';
+    if (open) {
+      query.value = '';
+    } else {
+      closeBookmarkMenu();
+    }
   },
 );
-
-function prettyUrl(value) {
-  return String(value || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
-}
-
-function bookmarkHost(value) {
-  try {
-    return new URL(value).hostname.replace(/^www\./i, '');
-  } catch {
-    return prettyUrl(value);
-  }
-}
 
 async function handleGridUpdate(next) {
   gridBookmarks.value = next;
   if (query.value.trim()) return;
   try {
-    await data.reorderGroupBookmarks(props.groupId, next.map((bookmark) => bookmark.id));
+    await data.reorderGroupBookmarks(
+      props.groupId,
+      next.map((bookmark) => bookmark.id),
+    );
     await desktop.syncWithData();
     emit('changed');
   } catch (error) {
@@ -205,31 +244,95 @@ async function handleGridUpdate(next) {
 }
 
 function openBookmark(bookmark) {
+  closeBookmarkMenu();
   openUrl(bookmark.url);
+  dock.recordOpen(bookmark);
   visible.value = false;
 }
 
 function openAdd() {
+  closeBookmarkMenu();
   emit('add', Number(props.groupId));
 }
 
-async function removeBookmark(bookmark) {
-  try {
-    await data.deleteBookmark(bookmark.id);
-    await desktop.syncWithData();
-    emit('changed');
-    message.success('书签已删除');
-  } catch (error) {
-    message.error(error?.message || '删除书签失败');
+function toggleBookmarkMenu(bookmark, event) {
+  if (menuOpen.value && menuBookmarkId.value === bookmark.id) {
+    closeBookmarkMenu();
+    return;
   }
+  const trigger = event.currentTarget || null;
+  const rect = trigger?.closest?.('.folder-card')?.getBoundingClientRect();
+  menuBookmark.value = bookmark;
+  menuBookmarkId.value = bookmark.id;
+  menuTriggerEl = trigger;
+  menuAlign.value = rect && window.innerWidth - rect.left - 12 >= 220 ? 'left' : 'right';
+  menuPosition.value = rect
+    ? {
+        left: menuAlign.value === 'left' ? rect.left : rect.right - 220,
+        top: rect.bottom + 8,
+      }
+    : { left: event.clientX, top: event.clientY };
+  menuOpen.value = true;
 }
 
+function openBookmarkContextMenu(bookmark, event) {
+  menuBookmark.value = bookmark;
+  menuBookmarkId.value = bookmark.id;
+  menuTriggerEl = event.currentTarget?.querySelector?.('.card-open') || null;
+  menuAlign.value = window.innerWidth - event.clientX >= 228 ? 'left' : 'right';
+  menuPosition.value = { left: event.clientX, top: event.clientY };
+  menuOpen.value = true;
+}
+
+function handleMenuOpenChange(open) {
+  if (open) {
+    menuOpen.value = true;
+    return;
+  }
+  closeBookmarkMenu();
+}
+
+function handleMenuEdit(bookmark) {
+  closeBookmarkMenu();
+  emit('edit', bookmark);
+}
+
+function onDocumentPointerDown(event) {
+  if (!menuOpen.value) return;
+  if (actionMenuRef.value?.contains?.(event.target)) return;
+  if (event.target?.closest?.('.card-menu')) return;
+  closeBookmarkMenu();
+}
+
+function onDocumentKeydown(event) {
+  if (event.key !== 'Escape' || !menuOpen.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const target = menuTriggerEl;
+  closeBookmarkMenu();
+  nextTick(() => {
+    if (target?.isConnected) target.focus({ preventScroll: true });
+  });
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocumentPointerDown, true);
+  document.addEventListener('keydown', onDocumentKeydown, true);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+  document.removeEventListener('keydown', onDocumentKeydown, true);
+});
+
 async function moveToDesktop(bookmark) {
+  closeBookmarkMenu();
   try {
+    const page = desktop.pageFor(bookmark);
     await data.moveBookmark(bookmark.id, null);
-    await desktop.syncWithData();
+    await desktop.syncWithData(page.id);
     emit('changed');
-    message.success(`已把「${bookmark.name}」放到桌面`);
+    message.success(`已把「${bookmark.name}」放到「${page.name}」`);
   } catch (error) {
     message.error(error?.message || '移到桌面失败');
   }
@@ -237,230 +340,125 @@ async function moveToDesktop(bookmark) {
 </script>
 
 <style scoped>
+/* 外层只负责定位，玻璃窗口本身与桌面文件夹共用同一组主题变量。 */
+:global(.ytab-modal.folder-modal .ant-modal-content) {
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+  corner-shape: round;
+}
+
+:global(.ytab-modal.folder-modal .ant-modal-body) {
+  padding: 0;
+}
+
+.folder-window {
+  position: relative;
+  width: 100%;
+  padding: 24px 24px 20px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-widget);
+  color: var(--text);
+  background: var(--widget-bg);
+  box-shadow: var(--shadow-modal);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  corner-shape: var(--ui-corner-shape);
+}
+
+.folder-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding-right: 44px;
+}
+
+.folder-heading-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: clamp(10px, calc(var(--radius-widget) * 0.62), 16px);
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  font-size: 20px;
+  corner-shape: var(--ui-corner-shape);
+}
+
+.folder-heading-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.folder-heading-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-heading-desc {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 .folder-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-top: 18px;
+  margin-bottom: 12px;
 }
 
 .toolbar-search-icon {
   color: var(--faint);
 }
 
-.folder-list {
-  display: flex;
-  flex-direction: column;
-  max-height: min(51vh, 430px);
-  margin: 0 -8px;
-  padding: 2px 8px 2px;
-  overflow-y: auto;
+.folder-toolbar :deep(.ant-input-affix-wrapper) {
+  background: color-mix(in srgb, var(--surface-solid) 44%, transparent);
+  box-shadow: none;
 }
 
-.folder-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: var(--radius-control);
-  transition: background 0.17s ease, transform 0.17s ease;
+.folder-toolbar :deep(.ant-input-affix-wrapper:hover),
+.folder-toolbar :deep(.ant-input-affix-wrapper-focused) {
+  background: color-mix(in srgb, var(--surface-solid) 68%, transparent);
+  border-color: var(--accent);
 }
 
-.folder-item:hover {
-  background: var(--soft-fill);
-}
-
-.item-main {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  gap: 12px;
-  padding: 7px 4px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.item-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-  gap: 1px;
-}
-
-.item-name {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.item-url {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.item-open-mark {
-  flex: 0 0 auto;
-  margin-right: 2px;
-  color: var(--faint);
-  font-size: 11px;
-  opacity: 0;
-  transform: rotate(45deg) translate(-2px, 2px);
-  transition: opacity 0.17s ease, transform 0.17s ease, color 0.17s ease;
-}
-
-.folder-item:hover .item-open-mark {
-  color: var(--accent);
-  opacity: 1;
-  transform: rotate(45deg) translate(0, 0);
-}
-
-.item-actions {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  flex: 0 0 auto;
-}
-
-.icon-button {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  color: var(--muted);
-  background: transparent;
-  font-size: 14px;
-  cursor: pointer;
-  transition: color 0.16s ease, background 0.16s ease;
-}
-
-.icon-button:hover {
-  color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.1);
-}
-
-.labeled-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  width: auto;
-  padding: 0 9px;
-  border-radius: 8px;
-  color: var(--accent);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 520;
-  white-space: nowrap;
-}
-
-.labeled-action:hover {
-  color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.12);
-}
-
-.icon-button.item-danger:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 11%, transparent);
-}
-
-.folder-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 260px;
-  padding: 26px 18px 32px;
-  text-align: center;
-}
-
-.folder-empty-art {
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  margin-bottom: 14px;
-  border-radius: var(--radius-panel);
-  color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.1);
-  font-size: 26px;
-  transform: rotate(-3deg);
-}
-
-.folder-empty strong {
-  color: var(--text);
-  font-size: 14.5px;
-  font-weight: 650;
-}
-
-.folder-empty p {
-  max-width: 330px;
-  margin: 5px 0 14px;
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-
-.folder-footnote {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 13px;
-  padding-top: 13px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.folder-footnote :deep(.anticon) {
-  color: var(--success);
-}
-
-@media (max-width: 560px) {
-  .folder-toolbar {
-    flex-wrap: wrap;
-  }
-
-  .folder-toolbar :deep(.ant-input-affix-wrapper) {
-    flex: 1 1 190px;
-  }
-}
-
-/* ---------- 图标网格：与桌面文件夹使用同一套圆角与浮层语言 ---------- */
 .folder-order-hint {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
-  margin: -2px 1px 10px;
+  margin: 0 1px 8px;
   color: var(--muted);
   font-size: 11.5px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .folder-order-hint :deep(.anticon) {
   flex: 0 0 auto;
+  margin-top: 2px;
   color: var(--faint);
   font-size: 12px;
 }
 
 .folder-scroll {
-  max-height: min(54vh, 464px);
+  max-height: min(48vh, 420px);
   margin: 0 -8px;
-  padding: 3px 8px 8px;
+  padding: 2px 8px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -468,38 +466,39 @@ async function moveToDesktop(bookmark) {
 
 .folder-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
   min-height: 8px;
 }
 
+/* 图标格沿用 FolderWidget 的槽位：无边框、透明底，悬停只铺一层柔和色。 */
 .folder-card {
   position: relative;
+  display: flex;
   min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: color-mix(in srgb, var(--surface-solid) 48%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  border-radius: clamp(0px, calc(var(--radius-widget) - var(--grid-pad, 12px) - 1px), 50%);
   corner-shape: var(--ui-corner-shape);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background-color 0.22s ease;
+  transition: background-color 0.18s ease;
 }
 
 .folder-card:hover,
-.folder-card:focus-within {
-  z-index: 1;
-  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.32);
-  transform: translateY(-2px);
+.folder-card:focus-within,
+.folder-card.is-menu-open {
+  background: var(--soft-fill);
+}
+
+.folder-card.is-menu-open {
+  z-index: 5;
 }
 
 .card-open {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
-  padding: 25px 12px 17px;
+  padding: 13px 6px 9px;
   border: 0;
   border-radius: inherit;
   color: inherit;
@@ -507,6 +506,12 @@ async function moveToDesktop(bookmark) {
   font-family: inherit;
   text-align: center;
   cursor: pointer;
+  corner-shape: inherit;
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.card-open:active {
+  transform: scale(0.96);
 }
 
 .card-open:focus-visible {
@@ -517,10 +522,13 @@ async function moveToDesktop(bookmark) {
 .card-icon {
   display: grid;
   place-items: center;
-  width: 62px;
-  height: 62px;
-  margin-bottom: 5px;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: clamp(0px, calc(var(--radius-widget) - var(--grid-pad, 12px) - 1px), 50%);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.08));
+  corner-shape: var(--ui-corner-shape);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .folder-card:hover .card-icon {
@@ -535,30 +543,26 @@ async function moveToDesktop(bookmark) {
   display: block;
   max-width: 100%;
   overflow: hidden;
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  font-weight: 530;
+  line-height: 17px;
+  letter-spacing: -0.005em;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color 0.16s ease;
 }
 
-.card-host {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.folder-card:hover .card-name,
+.folder-card:focus-within .card-name,
+.folder-card.is-menu-open .card-name {
+  color: var(--text);
 }
 
 .card-drag,
-.card-remove,
-.card-tools button {
-  display: inline-grid;
+.card-menu,
+.card-remove {
+  display: grid;
   place-items: center;
   padding: 0;
   border: 0;
@@ -568,36 +572,93 @@ async function moveToDesktop(bookmark) {
 
 .card-drag {
   position: absolute;
-  top: 9px;
-  left: 9px;
+  top: 6px;
+  left: 6px;
   z-index: 2;
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  color: var(--faint);
-  background: transparent;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1), inset 0 0 0 0.5px rgba(0, 0, 0, 0.05);
   font-size: 12px;
   cursor: grab;
-  opacity: 0.72;
+  opacity: 0;
+  pointer-events: none;
   touch-action: none;
-  transition: opacity 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  transition: opacity 0.18s ease, color 0.18s ease, background-color 0.18s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.folder-card:hover .card-drag,
+.folder-card:focus-within .card-drag,
 .card-drag:hover {
-  color: var(--text);
-  background: var(--soft-fill-hover);
   opacity: 1;
+  pointer-events: auto;
+}
+
+.card-drag:hover,
+.card-drag:focus-visible {
+  color: var(--accent);
+  background: var(--surface-solid);
+  transform: scale(1.06);
 }
 
 .card-drag:active {
   cursor: grabbing;
+  transform: scale(0.94);
+}
+
+.card-quick-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.folder-card:hover .card-quick-actions,
+.folder-card:focus-within .card-quick-actions,
+.folder-card.is-menu-open .card-quick-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.card-menu {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--text-soft);
+  background: color-mix(in srgb, var(--modal-bg) 76%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  font-size: 16px;
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  transition: color 0.18s ease, background-color 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-menu:hover,
+.card-menu:focus-visible,
+.card-menu.is-open {
+  color: var(--accent);
+  background: var(--surface-solid);
+  transform: scale(1.06);
+}
+
+.card-menu:active {
+  transform: scale(0.94);
 }
 
 .card-remove {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  z-index: 3;
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -617,74 +678,29 @@ async function moveToDesktop(bookmark) {
   transform: scale(0.93);
 }
 
-.card-tools {
-  position: absolute;
-  bottom: 6px;
-  left: 50%;
-  z-index: 2;
-  display: flex;
-  gap: 1px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-solid);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, 3px);
-  transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-.folder-card:hover .card-tools,
-.folder-card:focus-within .card-tools,
-.card-chosen .card-tools {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translate(-50%, 0);
-}
-
-.card-tools button {
-  width: 27px;
-  height: 27px;
-  border-radius: 50%;
-  color: var(--muted);
-  background: transparent;
-  font-size: 12.5px;
-  transition: color 0.16s ease, background-color 0.16s ease;
-}
-
-.card-tools button:hover {
-  color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.1);
-}
-
-.card-tools button.is-danger:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-}
-
 .card-drag:focus-visible,
-.card-remove:focus-visible,
-.card-tools button:focus-visible {
+.card-menu:focus-visible,
+.card-remove:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.card-ghost {
-  border-style: dashed;
-  border-color: rgba(var(--accent-rgb), 0.4);
+.card-ghost,
+.card-ghost:hover {
+  outline: 1.5px dashed rgba(var(--accent-rgb), 0.4);
+  outline-offset: -1px;
   background: rgba(var(--accent-rgb), 0.06);
   opacity: 0.36;
 }
 
-.card-ghost .card-remove,
-.card-ghost .card-drag {
-  opacity: 0;
+.card-ghost .card-drag,
+.card-ghost .card-quick-actions {
+  opacity: 0 !important;
 }
 
 .card-chosen {
   z-index: 4;
-  border-color: rgba(var(--accent-rgb), 0.28);
+  background: color-mix(in srgb, var(--surface-solid) 42%, transparent);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.16);
 }
 
@@ -692,25 +708,104 @@ async function moveToDesktop(bookmark) {
   cursor: grabbing;
 }
 
-@media (max-width: 620px) {
-  .folder-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.folder-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: 26px 18px 32px;
+  text-align: center;
+}
+
+.folder-empty-art {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 14px;
+  border-radius: calc(var(--radius-widget) * 0.9);
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.1);
+  font-size: 26px;
+  corner-shape: var(--ui-corner-shape);
+  transform: rotate(-3deg);
+}
+
+.folder-empty strong {
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 650;
+}
+
+.folder-empty strong + .ant-btn {
+  margin-top: 14px;
+}
+
+.folder-empty p {
+  max-width: 330px;
+  margin: 5px 0 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .folder-window {
+    padding: 16px 16px 14px;
+  }
+
+  .folder-heading {
     gap: 10px;
+    padding-right: 46px;
+  }
+
+  .folder-heading-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+  }
+
+  .folder-heading-title {
+    font-size: 18px;
+  }
+
+  .folder-toolbar {
+    margin-top: 15px;
+    margin-bottom: 10px;
+  }
+}
+
+@media (max-width: 560px) {
+  .folder-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .folder-toolbar :deep(.ant-input-affix-wrapper) {
+    flex: 1 1 190px;
+  }
+
+  .folder-toolbar :deep(.ant-btn) {
+    flex: 0 0 auto;
   }
 }
 
 @media (hover: none) {
-  .card-tools {
+  .card-drag,
+  .card-quick-actions {
     opacity: 1;
     pointer-events: auto;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .folder-card,
+  .card-open,
   .card-icon,
-  .card-tools,
+  .card-drag,
+  .card-quick-actions,
+  .card-menu,
   .card-remove {
     transition: none;
   }

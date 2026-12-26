@@ -1,12 +1,13 @@
 {
   "name": "ytab",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Y-Tab —— 完全本地的书签桌面与新标签页",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:extension": "vite build --mode extension",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.1.4",
+    "fflate": "^0.8.2",
     "vite": "^5.4.10",
     "vite-plugin-pwa": "^0.20.0"
   }

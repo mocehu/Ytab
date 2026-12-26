@@ -10,10 +10,12 @@
         'is-resizing': resizing,
         'is-resize-settling': resizeSettling,
         'is-drop-target': desktop.dropTargetId === widget.id,
+        'is-group-drop': dropOverlayMode === 'hover',
+        'is-receiving': receivePulse,
         'has-folder-count': showCount,
       },
     ]"
-    :style="{ '--widget-index': index }"
+    :style="wrapperStyle"
     :data-resize-label="resizing && resizePreview ? sizeLabel(resizePreview) : ''"
     :data-widget-id="widget.id"
     data-widget-type="folder"
@@ -62,7 +64,7 @@
       ref="surfaceRef"
       class="widget-surface"
       :class="`layout-${effectiveSize}`"
-      :style="[theme.iconCardStyle, resizeStyle]"
+      :style="[theme.iconCardStyle, surfaceGridStyle, resizeStyle]"
       @click="handleSurfaceClick"
     >
       <span
@@ -143,6 +145,30 @@
       >
         <span class="resize-grip" aria-hidden="true"></span>
       </button>
+      <div
+        class="group-drop-overlay"
+        :class="[
+          `is-${dropOverlayMode}`,
+          { 'is-visible': dropOverlayMode !== 'idle', 'is-compact': compactDropOverlay },
+        ]"
+        aria-hidden="true"
+      >
+        <div class="group-drop-stack">
+          <span
+            v-for="(bookmark, stackIndex) in dropStackBookmarks"
+            :key="`${bookmark.id}-${stackIndex}`"
+            class="group-drop-glyph"
+            :style="{ '--glyph-index': stackIndex }"
+          >
+            <BookmarkGlyph :bookmark="bookmark" :size="18" fill />
+          </span>
+        </div>
+        <strong class="group-drop-title">
+          <CheckOutlined v-if="dropOverlayMode === 'done'" class="group-drop-check" />
+          <span>{{ dropOverlayTitle }}</span>
+        </strong>
+        <span class="group-drop-sub">{{ dropOverlaySubtitle }}</span>
+      </div>
     </div>
 
     <Transition name="menu-pop">
@@ -173,7 +199,7 @@
           <ThunderboltOutlined class="menu-leading" />
           <span class="menu-item-copy">
             <strong>自动适配</strong>
-            <small>随书签数切换 1 / 3 / 9 格</small>
+            <small>随书签数切换 1 / 3 / 9 / 15 / 25 格</small>
           </span>
           <CheckOutlined v-if="widget.autoSize" class="menu-check" />
         </button>
@@ -209,6 +235,10 @@
           <FolderOutlined class="menu-leading" />
           <span>打开文件夹</span>
         </button>
+        <button type="button" role="menuitem" data-widget-action="organize" class="widget-menu-item" @click="organize">
+          <AppstoreOutlined class="menu-leading" />
+          <span>移动或拆分到桌面</span>
+        </button>
         <button type="button" role="menuitem" data-widget-action="rename" class="widget-menu-item" @click="startRename">
           <EditOutlined class="menu-leading" />
           <span>重命名文件夹</span>
@@ -230,9 +260,10 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Modal, message } from 'ant-design-vue';
 import {
+  AppstoreOutlined,
   CheckOutlined,
   CloseOutlined,
   DeleteOutlined,
@@ -248,18 +279,24 @@ import useDataStore from '@/stores/modules/data';
 import useDesktopStore from '@/stores/modules/desktop';
 import useThemeStore from '@/stores/modules/theme';
 import useGridStore from '@/stores/modules/grid';
-import { GRID_SIZES, buildWidgetSlots, getCapacity, getLayout } from '@/utils/gridHelper';
+import useDockStore from '@/stores/modules/dock';
+import { GRID_SIZES, buildWidgetSlots, dimensionsForSize, getCapacity, getLayout } from '@/utils/gridHelper';
 
 const props = defineProps({
   widget: { type: Object, required: true },
   index: { type: Number, default: 0 },
+  groupDropBookmarks: { type: Array, default: () => [] },
+  groupDropCount: { type: Number, default: 0 },
+  receivingCount: { type: Number, default: 0 },
+  receivedCount: { type: Number, default: 0 },
 });
-const emit = defineEmits(['add', 'openFolder', 'edit']);
+const emit = defineEmits(['add', 'openFolder', 'edit', 'organize']);
 
 const data = useDataStore();
 const desktop = useDesktopStore();
 const theme = useThemeStore();
 const grid = useGridStore();
+const dock = useDockStore();
 
 const rootRef = ref(null);
 const surfaceRef = ref(null);
@@ -284,6 +321,14 @@ const sizeOptions = GRID_SIZES.map((size) => ({
   ...getLayout(size),
   capacity: getCapacity(size),
 }));
+const wrapperStyle = computed(() => {
+  const size = getLayout(props.widget.size);
+  return {
+    '--widget-index': props.index,
+    gridColumn: `span ${size.spanCols}`,
+    gridRow: `span ${size.spanRows}`,
+  };
+});
 
 const group = computed(() => data.groupById.get(Number(props.widget.groupId)) || null);
 const groupName = computed(() => group.value?.name || '未命名文件夹');
@@ -304,11 +349,76 @@ const resizeStyle = computed(() => {
   };
 });
 const layout = computed(() => getLayout(effectiveSize.value));
+const surfaceGridStyle = computed(() => {
+  const size = layout.value;
+  const dimensions = dimensionsForSize(effectiveSize.value, grid.metrics);
+  const widthSlot = (dimensions.width - 2 * grid.metrics.pad - (size.cols - 1) * grid.metrics.inner) / size.cols;
+  const heightSlot = (dimensions.height - 2 * grid.metrics.pad - (size.rows - 1) * grid.metrics.inner) / size.rows;
+  return {
+    '--slot-cols': size.cols,
+    '--slot-rows': size.rows,
+    '--slot-size': `${Math.min(widthSlot, heightSlot)}px`,
+  };
+});
 const slots = computed(() => buildWidgetSlots(bookmarks.value, effectiveSize.value));
 // 文件夹内固定只展示图标，不再提供会挤压图标的名称开关。
 const showLabels = computed(() => false);
 // 只有长尺寸的标题行放得下计数；84px 窄组件要把空间留给分组名称。
-const showCount = computed(() => layout.value.cols > 1);
+const showCount = computed(() => layout.value.spanCols > 1);
+const compactDropOverlay = computed(() => layout.value.spanCols === 1);
+const dropOverlayMode = computed(() => {
+  if (props.receivedCount > 0) return 'done';
+  if (props.groupDropCount > 0) return 'hover';
+  if (props.receivingCount > 0) return 'receiving';
+  return 'idle';
+});
+const dropOverlayCount = computed(
+  () => props.receivedCount || props.groupDropCount || props.receivingCount || 0,
+);
+const dropOverlayTitle = computed(() => {
+  const count = dropOverlayCount.value;
+  if (dropOverlayMode.value === 'done') return `已放入 ${count} 个`;
+  if (dropOverlayMode.value === 'receiving') return `收进 ${count} 个`;
+  if (dropOverlayMode.value === 'hover') return `放入 ${count} 个`;
+  return '';
+});
+const dropOverlaySubtitle = computed(() => `到「${groupName.value}」`);
+const dropStackBookmarks = computed(() => {
+  const preview = Array.isArray(props.groupDropBookmarks) ? props.groupDropBookmarks : [];
+  return preview.slice(0, compactDropOverlay.value ? 2 : 3);
+});
+
+const receivePulse = ref(false);
+let receivePulseTimer = null;
+let receivePulseFrame = null;
+
+function stopReceivePulse() {
+  if (receivePulseTimer !== null) {
+    window.clearTimeout(receivePulseTimer);
+    receivePulseTimer = null;
+  }
+  if (receivePulseFrame !== null) {
+    window.cancelAnimationFrame(receivePulseFrame);
+    receivePulseFrame = null;
+  }
+  receivePulse.value = false;
+}
+
+watch(
+  () => props.receivedCount,
+  (count) => {
+    stopReceivePulse();
+    if (!count) return;
+    receivePulseFrame = window.requestAnimationFrame(() => {
+      receivePulseFrame = null;
+      receivePulse.value = true;
+      receivePulseTimer = window.setTimeout(() => {
+        receivePulseTimer = null;
+        receivePulse.value = false;
+      }, 620);
+    });
+  },
+);
 
 function sizeLabel(size) {
   return String(size).replace('x', ' × ');
@@ -391,6 +501,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown, true);
   document.removeEventListener('keydown', onDocumentKeydown);
   stopResize();
+  stopReceivePulse();
 });
 
 function clamp(value, min, max) {
@@ -398,9 +509,8 @@ function clamp(value, min, max) {
 }
 
 function nextSize(size) {
-  const order = ['1x1', '2x1', '1x2', '2x2'];
-  const index = order.indexOf(size);
-  return order[(index + 1) % order.length];
+  const index = GRID_SIZES.indexOf(size);
+  return GRID_SIZES[(index + 1) % GRID_SIZES.length];
 }
 
 function clearResizeFinishTimer() {
@@ -444,7 +554,9 @@ function startResize(event) {
     top: rect.top,
     width: rect.width,
     height: rect.height,
-    maxCols: stage && stage.clientWidth < grid.metrics.long ? 1 : 2,
+    maxCols: stage
+      ? clamp(Math.floor((stage.clientWidth + grid.metrics.outer) / (grid.metrics.short + grid.metrics.outer)), 1, 3)
+      : 1,
     moved: false,
   };
   window.addEventListener('pointermove', onResizeMove, { passive: false });
@@ -471,11 +583,11 @@ function onResizeMove(event) {
   const { short, outer } = grid.metrics;
   const rowGap = Math.max(outer, 18);
   const maxWidth = resizeSession.maxCols * short + (resizeSession.maxCols - 1) * outer;
-  const maxHeight = 2 * short + rowGap;
+  const maxHeight = 3 * short + 2 * rowGap;
   const width = clamp(resizeSession.width + dx, short, maxWidth);
   const height = clamp(resizeSession.height + dy, short, maxHeight);
   const cols = clamp(Math.round((width + outer) / (short + outer)), 1, resizeSession.maxCols);
-  const rows = clamp(Math.round((height + rowGap) / (short + rowGap)), 1, 2);
+  const rows = clamp(Math.round((height + rowGap) / (short + rowGap)), 1, 3);
   // 拖动时卡片本体连续跟手；布局只在越过吸附中点时切换，松手后再平滑吸附。
   resizeGeometry.value = {
     left: resizeSession.left,
@@ -572,6 +684,7 @@ function handleBookmarkClick(bookmark, event) {
     return;
   }
   if (resizing.value || resizeSettling.value) event.preventDefault();
+  if (!event.defaultPrevented) dock.recordOpen(bookmark);
 }
 
 // 非整理状态下，书签直接打开网址；只有空白区域和「查看」堆叠按钮展开文件夹。
@@ -600,6 +713,11 @@ async function handleSize(size) {
   } catch (error) {
     message.error(error?.message || '更新尺寸失败');
   }
+}
+
+function organize() {
+  closeMenu();
+  emit('organize', Number(props.widget.groupId));
 }
 
 function handleAdd() {
@@ -693,26 +811,6 @@ function handleDissolve() {
   }
 }
 
-.widget-item.size-1x1 {
-  grid-column: span 1;
-  grid-row: span 1;
-}
-
-.widget-item.size-1x2 {
-  grid-column: span 1;
-  grid-row: span 2;
-}
-
-.widget-item.size-2x1 {
-  grid-column: span 2;
-  grid-row: span 1;
-}
-
-.widget-item.size-2x2 {
-  grid-column: span 2;
-  grid-row: span 2;
-}
-
 .widget-item.is-menu-open {
   z-index: 70;
 }
@@ -795,7 +893,7 @@ function handleDissolve() {
   height: 21px;
   padding: 0 6px;
   border: 1px solid rgba(var(--accent-rgb), 0.55);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   color: var(--text);
   background: var(--surface-solid);
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
@@ -900,25 +998,9 @@ function handleDissolve() {
   cursor: pointer;
 }
 
-.widget-surface.layout-1x1 {
-  --slot-size: var(--grid-child);
-  grid-template-columns: var(--slot-size);
-  grid-template-rows: var(--slot-size);
-}
-
-.widget-surface.layout-1x2 {
-  grid-template-columns: var(--slot-size);
-  grid-template-rows: repeat(3, var(--slot-size));
-}
-
-.widget-surface.layout-2x1 {
-  grid-template-columns: repeat(3, var(--slot-size));
-  grid-template-rows: var(--slot-size);
-}
-
-.widget-surface.layout-2x2 {
-  grid-template-columns: repeat(3, var(--slot-size));
-  grid-template-rows: repeat(3, var(--slot-size));
+.widget-surface {
+  grid-template-columns: repeat(var(--slot-cols), var(--slot-size));
+  grid-template-rows: repeat(var(--slot-rows), var(--slot-size));
 }
 
 .widget-item.is-editing .widget-surface {
@@ -1064,6 +1146,12 @@ function handleDissolve() {
   transform: translateY(-1px) scale(1.02);
 }
 
+.widget-item.is-group-drop .widget-surface {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), 0.55), 0 14px 32px rgba(var(--accent-rgb), 0.24);
+  transform: translateY(-1px) scale(1.02);
+}
+
 .widget-item .widget-surface::after {
   position: absolute;
   inset: 5px;
@@ -1085,9 +1173,193 @@ function handleDissolve() {
   corner-shape: var(--ui-corner-shape);
 }
 
-.widget-item.is-drop-target .widget-surface::after {
+.widget-item.is-drop-target:not(.is-group-drop) .widget-surface::after {
   opacity: 1;
   transform: scale(1);
+}
+
+/* ---------- 多选收纳：文件夹接收反馈 ---------- */
+.group-drop-overlay {
+  position: absolute;
+  inset: 5px;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px;
+  overflow: hidden;
+  border-radius: calc(var(--radius-widget) - 5px);
+  color: #fff;
+  /* 在主题色里压一层深色底，任何主题色下白字都保持足够对比度，也避免底下的图标透出来干扰阅读 */
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--accent) 42%, #06152e),
+    color-mix(in srgb, var(--accent) 28%, #04101f)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  font-family: inherit;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.16s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  corner-shape: var(--ui-corner-shape);
+}
+
+.group-drop-overlay.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.group-drop-stack {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-3deg);
+}
+
+.group-drop-glyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: -9px;
+  border-radius: 8px;
+  background: var(--surface-solid);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(0, 0, 0, 0.05);
+  transform: rotate(calc((var(--glyph-index, 0) - 1) * 6deg));
+  corner-shape: var(--ui-corner-shape);
+}
+
+.group-drop-glyph:first-child {
+  margin-left: 0;
+}
+
+.group-drop-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0.005em;
+  text-wrap: balance;
+}
+
+.group-drop-check {
+  font-size: 12px;
+}
+
+.group-drop-sub {
+  max-width: 100%;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-drop-overlay.is-compact {
+  gap: 4px;
+  padding: 4px;
+}
+
+.group-drop-overlay.is-compact .group-drop-title {
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.group-drop-overlay.is-compact .group-drop-sub {
+  display: none;
+}
+
+.group-drop-overlay.is-done .group-drop-stack {
+  animation: group-drop-stack-settle 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.group-drop-overlay.is-done .group-drop-check {
+  animation: group-drop-check-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.widget-item.is-receiving .widget-surface {
+  animation: folder-receive 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.widget-item.is-receiving .widget-count {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+  animation: folder-count-pop 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes group-drop-stack-settle {
+  0% {
+    transform: rotate(-3deg) scale(0.9);
+  }
+
+  55% {
+    transform: rotate(2deg) scale(1.06);
+  }
+
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes group-drop-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+
+  60% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes folder-receive {
+  0% {
+    transform: scale(1);
+  }
+
+  32% {
+    transform: scale(1.05);
+  }
+
+  62% {
+    transform: scale(0.988);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes folder-count-pop {
+  0% {
+    transform: scale(0.72);
+  }
+
+  45% {
+    transform: scale(1.24);
+  }
+
+  100% {
+    transform: scale(1);
+  }
 }
 
 /* ---------- 等大的子项 ---------- */
@@ -1452,8 +1724,8 @@ function handleDissolve() {
 }
 
 .widget-menu-item.auto-item.is-selected {
-  color: var(--text);
-  background: rgba(var(--accent-rgb), 0.1);
+  color: #fff;
+  background: var(--accent);
 }
 
 .menu-leading {
@@ -1469,7 +1741,12 @@ function handleDissolve() {
 }
 
 .widget-menu-item.is-selected .menu-leading {
-  color: var(--accent);
+  color: #fff;
+}
+
+.widget-menu-item.is-selected .menu-item-copy small,
+.widget-menu-item.is-selected .menu-check {
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .menu-item-copy {
@@ -1514,7 +1791,7 @@ function handleDissolve() {
   min-width: 0;
   padding: 7px 6px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   color: var(--text-soft);
   background: transparent;
   font-family: inherit;
@@ -1531,8 +1808,8 @@ function handleDissolve() {
 }
 
 .widget-size-option.is-selected {
-  color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.1);
+  color: #fff;
+  background: var(--accent);
 }
 
 .size-shape {
@@ -1563,6 +1840,31 @@ function handleDissolve() {
   height: 15px;
 }
 
+.shape-1x3 {
+  width: 9px;
+  height: 21px;
+}
+
+.shape-3x1 {
+  width: 21px;
+  height: 9px;
+}
+
+.shape-2x3 {
+  width: 15px;
+  height: 21px;
+}
+
+.shape-3x2 {
+  width: 21px;
+  height: 15px;
+}
+
+.shape-3x3 {
+  width: 21px;
+  height: 21px;
+}
+
 .size-text {
   display: flex;
   flex-direction: column;
@@ -1584,7 +1886,7 @@ function handleDissolve() {
 }
 
 .widget-size-option.is-selected .size-text small {
-  color: color-mix(in srgb, var(--accent) 62%, var(--muted));
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .widget-menu-divider {
@@ -1740,9 +2042,17 @@ function handleDissolve() {
 
   .widget-surface,
   .widget-item.is-resizing.is-resize-settling .widget-surface,
+  .group-drop-overlay,
   .slot,
   .widget-resize-handle {
     transition: none;
+  }
+
+  .group-drop-overlay.is-done .group-drop-stack,
+  .group-drop-overlay.is-done .group-drop-check,
+  .widget-item.is-receiving .widget-surface,
+  .widget-item.is-receiving .widget-count {
+    animation: none;
   }
 }
 </style>

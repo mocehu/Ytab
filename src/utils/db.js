@@ -38,9 +38,15 @@ export async function getDB() {
 
 const DEFAULT_SETTINGS = [
       { key: 'themeColor_model', value: '#007aff', description: '主题色' },
-  { key: 'footer', value: 'Y-Tab · 所有数据只保存在这台设备上', description: '页脚文字' },
+  { key: 'footer', value: '', description: '页脚文字' },
   { key: 'backgroundImage_model', value: '', description: '背景图片' },
   { key: 'title', value: 'Y-Tab', description: '网站标题' },
+];
+
+// 旧版初始化和恢复默认外观曾写入不同的页脚，仅替换完整匹配的默认值。
+const LEGACY_DEFAULT_FOOTERS = [
+  'Y-Tab · 所有数据只保存在这台设备上',
+  'Y-Tab · 所有书签与设置只保存在这台设备上',
 ];
 
 async function initDefaultData() {
@@ -51,6 +57,8 @@ async function initDefaultData() {
     const existing = await database.get(STORES.SETTINGS, setting.key);
     if (!existing) {
       await database.add(STORES.SETTINGS, setting);
+    } else if (setting.key === 'footer' && LEGACY_DEFAULT_FOOTERS.includes(existing.value)) {
+      await database.put(STORES.SETTINGS, { ...existing, value: setting.value });
     }
   }
 }

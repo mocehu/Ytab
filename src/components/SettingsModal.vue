@@ -2,18 +2,23 @@
   <a-modal
     v-model:open="visible"
     width="var(--settings-width)"
+    :style="modalStyle"
+    :class="{ 'is-dragging': Boolean(dragState) }"
     :mask="false"
     :footer="null"
     wrap-class-name="ytab-modal settings-modal"
     @cancel="handleClose"
   >
     <template #title>
-      <div class="modal-heading">
+      <div
+        class="modal-heading settings-modal-drag-handle"
+        @pointerdown="startModalDrag"
+        @pointermove="moveModalDrag"
+        @pointerup="endModalDrag"
+        @pointercancel="endModalDrag"
+      >
         <span class="modal-heading-icon"><SettingOutlined /></span>
-        <span>
-          <span class="modal-heading-title">设置</span>
-          <span class="modal-heading-desc">个性化你的本地桌面，所有更改即时生效</span>
-        </span>
+        <span class="modal-heading-title">设置</span>
       </div>
     </template>
 
@@ -35,20 +40,13 @@
           </span>
           <span class="settings-nav-arrow" aria-hidden="true">›</span>
         </button>
-        <div class="settings-nav-note">
-          <LockOutlined />
-          <span>本地优先<br />图标与标题按需联网</span>
-        </div>
       </nav>
 
       <div class="settings-content">
         <!-- 外观与网格 -->
         <section v-show="activeTab === 'appearance'" class="settings-panel">
           <div class="panel-heading">
-            <div>
-              <h3>外观与网格</h3>
-              <p>调整界面氛围与网格的基本尺度。所有修改会立即应用。</p>
-            </div>
+            <h3>外观与网格</h3>
             <button type="button" class="panel-reset-button" @click="handleResetAppearance">
               <ReloadOutlined /> 恢复默认外观
             </button>
@@ -57,9 +55,8 @@
           <div class="pref-block">
             <div class="pref-label">
               <strong>颜色模式</strong>
-              <span>选择浅色、深色，或跟随系统的外观</span>
             </div>
-            <div class="mode-grid">
+            <div class="mode-grid color-mode-grid">
               <button
                 v-for="item in modeOptions"
                 :key="item.value"
@@ -69,10 +66,7 @@
                 @click="theme.setMode(item.value)"
               >
                 <span class="mode-swatch" :class="`mode-swatch-${item.value}`"><ThemeIcon :name="item.icon" /></span>
-                <span class="mode-copy">
-                  <strong>{{ item.label }}</strong>
-                  <small>{{ item.hint }}</small>
-                </span>
+                <strong class="mode-copy">{{ item.label }}</strong>
                 <CheckOutlined v-if="theme.mode === item.value" class="mode-check" />
               </button>
             </div>
@@ -81,7 +75,7 @@
           <div class="pref-block">
             <div class="pref-label">
               <strong>强调色</strong>
-              <span>用于按钮、选中状态和桌面文字。手动选择颜色将关闭壁纸取色。</span>
+              <span>手动选择颜色将关闭壁纸取色。</span>
             </div>
             <div class="switch-row">
               <div class="switch-copy">
@@ -140,6 +134,20 @@
             <span class="switch-copy"><strong>显示图标标题</strong><small>整理时始终显示书签和文件夹名称</small></span>
             <a-switch :checked="theme.showLabels" aria-label="显示图标标题" @change="theme.setShowLabels" />
           </div>
+          <div class="switch-row browser-sites-setting">
+            <div class="switch-copy">
+              <strong>显示浏览器常用网站</strong>
+              <small v-if="!topSites.available">安装浏览器扩展后可用。普通网页无法读取浏览器推荐。</small>
+              <small v-else>在搜索框下显示浏览器推荐的网站。开启时申请常用网站和本地图标权限，不读取完整历史记录。</small>
+              <small v-if="topSites.error" role="status">{{ topSites.error }}</small>
+              <button v-if="topSites.available && (topSites.prefs.hidden.length || topSites.prefs.pinned.length)"
+                class="panel-reset-button" type="button" :disabled="topSites.busy" @click="clearSiteChoices">
+                清除固定和隐藏记录
+              </button>
+            </div>
+            <a-switch aria-label="显示浏览器常用网站" :checked="topSites.enabled" :loading="topSites.busy"
+              :disabled="!topSites.available" @change="topSites.toggle" />
+          </div>
           <div class="wallpaper-box">
             <div
               class="wallpaper-preview"
@@ -152,7 +160,7 @@
             >
               <PictureOutlined v-if="!theme.backgroundImage" />
               <span v-if="theme.wallpaperMode === 'random'" class="wallpaper-preview-tag">
-                {{ theme.wallpaperLoading ? '正在获取…' : `远程摄影 · ${theme.wallpaper?.source || 'Bing / Picsum'}` }}
+                {{ theme.wallpaperLoading ? '正在获取…' : `远程摄影 · ${theme.wallpaper?.source || 'Bing / Picsum / Unsplash'}` }}
               </span>
             </div>
             <div class="wallpaper-copy">
@@ -160,7 +168,6 @@
                 <strong>桌面壁纸</strong>
                 <span>{{ theme.wallpaperName }}</span>
               </div>
-              <p>使用纯色、本地图片或随机壁纸。随机图片来自 Bing 和 Picsum。</p>
               <div class="wallpaper-mode-switch" role="group" aria-label="壁纸类型">
                 <button
                   v-for="option in wallpaperModeOptions"
@@ -202,11 +209,11 @@
                 <span class="wallpaper-current">{{ theme.wallpaper?.credit || '正在连接远程摄影图库…' }}</span>
                 <a-switch
                   size="small"
-                  aria-label="每次打开自动更换随机壁纸"
+                  aria-label="每天自动更换随机壁纸"
                   :checked="theme.autoRandomWallpaper"
                   @change="theme.setAutoRandomWallpaper"
                 />
-                <span class="wallpaper-auto-label">每次打开自动换</span>
+                <span class="wallpaper-auto-label">每天自动换</span>
               </div>
 
               <div v-if="theme.wallpaperMode === 'random'" class="wallpaper-credit">
@@ -222,7 +229,7 @@
           <div class="pref-block macos-block">
             <div class="pref-label">
               <strong>图标外观</strong>
-              <span>圆角、毛玻璃和通透度仅作用于桌面书签、文件夹和添加书签卡片，不影响弹窗、菜单或搜索框。</span>
+              <span>适用于桌面图标和 Dock 快捷栏。</span>
             </div>
             <div class="macos-tuning">
               <div class="macos-controls">
@@ -289,8 +296,7 @@
                 <label class="switch-row macos-switch">
                   <span class="switch-copy">
                     <strong>平滑圆角</strong>
-                    <small v-if="theme.supportsSmoothCorners">使用 macOS 风格的连续曲率（squircle），让转角过渡更自然。</small>
-                    <small v-else>当前浏览器暂不支持连续曲率，已回退为标准圆角。</small>
+                    <small v-if="!theme.supportsSmoothCorners">当前浏览器不支持平滑圆角。</small>
                   </span>
                   <a-switch
                     :checked="theme.smoothCorners && theme.supportsSmoothCorners"
@@ -328,7 +334,7 @@
           <div class="pref-block text-effect-block">
             <div class="pref-label">
               <strong>桌面文字效果</strong>
-              <span>只作用于直接叠在壁纸上的文字；玻璃卡片内的标签始终使用独立的稳定对比度。</span>
+              <span>仅影响壁纸上的文字。</span>
             </div>
             <div class="mode-grid text-effect-grid" role="radiogroup" aria-label="桌面文字效果">
               <button
@@ -344,23 +350,16 @@
                 <span class="mode-swatch text-effect-swatch" :class="`text-effect-swatch-${option.value}`" aria-hidden="true">
                   <span class="text-effect-specimen">Aa</span>
                 </span>
-                <span class="mode-copy">
-                  <strong>{{ option.label }}</strong>
-                  <small>{{ option.hint }}</small>
-                </span>
+                <strong class="mode-copy">{{ option.label }}</strong>
                 <CheckOutlined v-if="theme.textEffect === option.value" class="mode-check" />
               </button>
             </div>
-            <p class="text-effect-note">
-              <InfoCircleOutlined />
-              <span>文字根据强调色和明暗主题调整。壁纸细节较多时，可选择轮廓或阴影。</span>
-            </p>
           </div>
 
           <div class="pref-block">
             <div class="pref-label">
               <strong>桌面字体</strong>
-              <span>只影响时钟、问候语和叠在壁纸上的文字，玻璃面板保持系统字体的清晰层级。</span>
+              <span>适用于时钟、问候语和壁纸上的文字。</span>
             </div>
             <div class="mode-grid font-style-grid" role="radiogroup" aria-label="桌面字体样式">
               <button
@@ -375,10 +374,7 @@
                 @click="theme.setFontStyle(option.value)"
               >
                 <span class="mode-swatch font-style-swatch">Aa</span>
-                <span class="mode-copy">
-                  <strong>{{ option.label }}</strong>
-                  <small>{{ option.hint }}</small>
-                </span>
+                <strong class="mode-copy">{{ option.label }}</strong>
                 <CheckOutlined v-if="theme.fontStyle === option.value" class="mode-check" />
               </button>
             </div>
@@ -388,7 +384,6 @@
             <label class="switch-row">
               <span class="switch-copy">
                 <strong>时钟显示秒数</strong>
-                <small>在小时与分钟旁增加小号秒数，让桌面时钟更有节奏感。</small>
               </span>
               <a-switch
                 aria-label="时钟显示秒数"
@@ -398,36 +393,145 @@
             </label>
           </div>
 
-          <div class="grid-settings">
-            <div class="pref-label grid-label">
-              <div>
-                <strong>网格尺寸</strong>
-                <span>四个基础数值，推导全部组件与子项的像素尺寸</span>
+          <div class="pref-block dock-settings-block">
+            <div class="pref-label dock-settings-head">
+              <div class="dock-title-row">
+                <strong>Dock 快捷栏</strong>
+                <a-switch
+                  size="small"
+                  aria-label="启用 Dock 快捷栏"
+                  :checked="dock.enabled"
+                  @change="dock.setEnabled"
+                />
               </div>
-              <button type="button" class="panel-reset-button" @click="handleResetGrid"><ReloadOutlined /> 重置网格</button>
+              <span>右键书签可固定到 Dock。右键 Dock 可切换位置或关闭。</span>
             </div>
 
-            <div class="formula-bar">
-              <code>short = 2 × pad + child</code>
-              <span class="formula-equal">=</span>
-              <strong>{{ grid.metrics.short }} px</strong>
-              <i class="formula-divider"></i>
-              <code>long = 2 × short + outer</code>
-              <span class="formula-equal">=</span>
-              <strong>{{ grid.metrics.long }} px</strong>
+            <template v-if="dock.enabled">
+              <div class="pref-label dock-position-label">
+                <strong>显示位置</strong>
+              </div>
+              <div class="mode-grid dock-position-grid" role="radiogroup" aria-label="Dock 显示位置">
+                <button
+                  v-for="option in dockPositionOptions"
+                  :key="option.value"
+                  type="button"
+                  role="radio"
+                  class="mode-option dock-position-option"
+                  :class="{ 'is-active': dock.position === option.value }"
+                  :aria-checked="dock.position === option.value"
+                  :data-dock-position="option.value"
+                  @click="dock.setPosition(option.value)"
+                >
+                  <strong class="mode-copy">{{ option.label }}</strong>
+                  <CheckOutlined v-if="dock.position === option.value" class="mode-check" />
+                </button>
+              </div>
+
+              <div class="dock-settings-options">
+                <label class="switch-row">
+                  <span class="switch-copy">
+                    <strong>显示常用图标推荐</strong>
+                    <small>按近期打开频率推荐未固定的书签。</small>
+                  </span>
+                  <a-switch
+                    aria-label="显示常用图标推荐"
+                    :checked="dock.suggestEnabled"
+                    @change="dock.setSuggestEnabled"
+                  />
+                </label>
+
+                <div v-if="dock.suggestEnabled" class="dock-suggest-count-row">
+                  <div class="pref-label">
+                    <strong>推荐数量</strong>
+                    <span>设为 0 可暂时隐藏推荐。</span>
+                  </div>
+                  <div class="token-control">
+                    <span>{{ DOCK_SUGGEST_COUNT_MIN }}</span>
+                    <a-slider
+                      id="dock-suggest-count"
+                      aria-label-for-handle="Dock 常用推荐数量"
+                      :value="dock.suggestCount"
+                      :min="DOCK_SUGGEST_COUNT_MIN"
+                      :max="DOCK_SUGGEST_COUNT_MAX"
+                      :step="1"
+                      @update:value="dock.setSuggestCount"
+                      @change="dock.setSuggestCount"
+                    />
+                    <span>{{ dock.suggestCount }} / {{ DOCK_SUGGEST_COUNT_MAX }}</span>
+                  </div>
+                </div>
+
+                <label class="switch-row">
+                  <span class="switch-copy">
+                    <strong>波浪放大动效</strong>
+                  </span>
+                  <a-switch
+                    aria-label="波浪放大动效"
+                    :checked="dock.magnifyEnabled"
+                    @change="dock.setMagnifyEnabled"
+                  />
+                </label>
+              </div>
+
+              <div class="token-row dock-size-row">
+                <div class="token-head">
+                  <label for="dock-icon-size">图标基础大小</label>
+                  <span>{{ dock.iconSize }} px</span>
+                </div>
+                <div class="token-control">
+                  <span>{{ DOCK_ICON_SIZE_MIN }}</span>
+                  <a-slider
+                    id="dock-icon-size"
+                    aria-label-for-handle="Dock 图标基础大小"
+                    :value="dock.iconSize"
+                    :min="DOCK_ICON_SIZE_MIN"
+                    :max="DOCK_ICON_SIZE_MAX"
+                    :step="1"
+                    @update:value="dock.setIconSize"
+                    @change="dock.setIconSize"
+                  />
+                  <span>{{ DOCK_ICON_SIZE_MAX }}</span>
+                </div>
+              </div>
+
+              <div class="dock-manage-bar">
+                <span class="dock-manage-summary">
+                  已固定 {{ dock.pinnedItems.length }} 个图标
+                  <template v-if="dock.suggestedItems.length"> · 当前推荐 {{ dock.suggestedItems.length }} 个</template>
+                  <small>右键推荐图标可单独移除</small>
+                </span>
+                <div class="dock-manage-actions">
+                  <a-button
+                    size="small"
+                    :disabled="!Object.keys(dock.usage).length"
+                    @click="onClearDockUsage"
+                  >
+                    清空推荐记录
+                  </a-button>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div class="grid-settings">
+            <div class="pref-label grid-label">
+              <strong>网格尺寸</strong>
+              <button type="button" class="panel-reset-button" @click="handleResetGrid"><ReloadOutlined /> 重置网格</button>
             </div>
 
             <div class="grid-workbench">
               <div class="token-sliders">
                 <div v-for="key in GRID_TOKEN_KEYS" :key="key" class="token-row">
                   <div class="token-head">
-                    <label :for="`grid-token-${key}`">{{ GRID_TOKEN_SCHEMA[key].label }} <code>{{ key }}</code></label>
+                    <label :for="`grid-token-${key}`">{{ GRID_TOKEN_SCHEMA[key].label }}</label>
                     <span>{{ grid.tokens[key] }} px</span>
                   </div>
                   <div class="token-control">
                     <span>{{ GRID_TOKEN_SCHEMA[key].min }}</span>
                     <a-slider
                       :id="`grid-token-${key}`"
+                      :aria-label-for-handle="GRID_TOKEN_SCHEMA[key].label"
                       :value="grid.tokens[key]"
                       :min="GRID_TOKEN_SCHEMA[key].min"
                       :max="GRID_TOKEN_SCHEMA[key].max"
@@ -458,37 +562,58 @@
                 <span class="legend-shape" :style="legendShapeStyle(size)"></span>
                 <span class="legend-copy">
                   <strong>{{ getLayout(size).name }} <code>{{ size }}</code></strong>
-                  <small>{{ getLayout(size).cols }} × {{ getLayout(size).rows }} 子项 · {{ getCapacity(size) }} 格</small>
+                  <small>{{ getCapacity(size) }} 格</small>
                 </span>
               </div>
             </div>
-            <p class="grid-explainer">
-              短边只由 <code>pad</code> 与 <code>child</code> 决定；长边 = 两个短边 + 一个组件间距，因此 1×2、2×1、2×2 都能严格落在同一套网格线上，卡片外边缘对齐。长边卡片内部仍由 3 个等大的正方形子项自动均分。
-            </p>
           </div>
         </section>
 
         <!-- 数据与备份 -->
         <section v-show="activeTab === 'data'" class="settings-panel">
           <div class="panel-heading">
-            <div>
-              <h3>数据与备份</h3>
-              <p>书签、文件夹、图标、网格与外观都保存在这台设备的浏览器中。导出备份，随时掌握自己的数据。</p>
-            </div>
-          </div>
-
-          <div class="vault-banner">
-            <span class="vault-icon"><SafetyCertificateOutlined /></span>
-            <div>
-              <strong>仅本地存储 <span class="vault-badge">LOCAL ONLY</span></strong>
-              <p>书签、自定义图标与设置保存在本机，不需要账号，也不会上传或同步。仅获取「网站图标」或为留空名称读取网页标题时，按需向图标／网页元数据服务发送目标网址；不会发送书签库、标题或其他书签数据。可在编辑书签时改用文字或自定义图标，并手动填写名称。</p>
-            </div>
+            <h3>数据与备份</h3>
           </div>
 
           <div class="data-stats">
             <div class="data-stat"><span>文件夹</span><strong>{{ data.stats.groups }}</strong></div>
             <div class="data-stat"><span>书签</span><strong>{{ data.stats.bookmarks }}</strong></div>
-            <div class="data-stat"><span>存储位置</span><strong class="data-stat-text">此浏览器 · IndexedDB</strong></div>
+            <div class="data-stat"><span>存储位置</span><strong class="data-stat-text">此浏览器</strong></div>
+          </div>
+
+          <div class="browser-import-card" :class="{ 'is-unavailable': !browserBookmarksAvailable }">
+            <span class="browser-import-icon"><ChromeOutlined /></span>
+            <div class="browser-import-copy">
+              <div class="browser-import-title">
+                <strong>从 Chrome 导入收藏夹</strong>
+                <span class="browser-import-badge">自动分类</span>
+              </div>
+              <p v-if="browserBookmarksAvailable">按用途创建桌面，再按主题放入文件夹。每个文件夹最多自动放入 {{ FOLDER_LIMIT }} 条，已有网址会跳过。</p>
+              <p v-else>请在 Y-Tab 的 Chrome 扩展中导入收藏夹。</p>
+            </div>
+            <button type="button" class="panel-action-button browser-import-button" :disabled="!browserBookmarksAvailable || browserImporting" @click="prepareBrowserImport">
+              <ChromeOutlined /> {{ browserImporting ? '正在读取…' : '读取收藏夹' }}
+            </button>
+          </div>
+
+          <div v-if="browserImportPreview" class="browser-import-preview">
+            <div class="browser-import-preview-heading">
+              <div>
+                <strong>新增 {{ browserImportPreview.count }} 条 · {{ browserImportPreview.desktops.length }} 个桌面</strong>
+                <span>跳过 {{ browserImportPreview.skipped }} 个重复网址，展开文件夹可核对书签</span>
+              </div>
+              <button type="button" class="browser-import-close" aria-label="取消导入预览" @click="browserImportPreview = null">×</button>
+            </div>
+            <BookmarkPlanPreview :plan="browserImportPreview" />
+            <div class="browser-import-preview-actions">
+              <span>无法判断的书签归入「待整理」</span>
+              <div>
+                <button type="button" class="quiet-button" :disabled="browserImporting" @click="browserImportPreview = null">取消</button>
+                <button type="button" class="panel-action-button primary" :disabled="browserImporting" @click="confirmBrowserImport">
+                  <ImportOutlined /> {{ browserImporting ? '正在导入…' : '确认导入并分类' }}
+                </button>
+              </div>
+            </div>
           </div>
 
           <div class="backup-grid">
@@ -552,42 +677,23 @@
           <div class="about-hero">
             <div class="about-mark">Y</div>
             <div>
-              <span class="about-eyebrow">LOCAL-FIRST NEW TAB</span>
-              <h3>{{ theme.title || 'Y-Tab' }} <small>v2.0.0</small></h3>
-              <p>一个本地优先的书签桌面。把常用网站放进由等大子项组成的网格里，让新标签页更安静、更轻快，也更属于你。</p>
+              <h3>{{ theme.title || 'Y-Tab' }} <small>v2.1.0</small></h3>
+              <p>书签桌面与新标签页</p>
             </div>
           </div>
 
           <div class="about-feature-grid">
             <div class="about-feature">
-              <span><LockOutlined /></span>
-              <strong>本地优先</strong>
-              <p>书签、设置、自定义图标与布局保存在浏览器的 IndexedDB。没有账号、云同步或后端；只有「网站图标」模式和留空名称时的网页标题查询会按需联网。</p>
-            </div>
-            <div class="about-feature">
-              <span><AppstoreOutlined /></span>
-              <strong>尺寸有章法</strong>
-              <p><code>short = 2 × pad + child</code>，<code>long = 2 × short + outer</code>。长边卡片内部的 3 个正方形子项自动等分，所有组件都落在同一套网格线上。</p>
-            </div>
-            <div class="about-feature">
               <span><DragOutlined /></span>
-              <strong>自由而有序</strong>
-              <p>在桌面上直接添加书签卡片，或建一个文件夹把同类站点收进去；拖住卡片的把手就能重新排布。</p>
+              <strong>整理书签</strong>
+              <p>拖动书签可调整顺序或移入文件夹。</p>
             </div>
             <div class="about-feature">
               <span><FileProtectOutlined /></span>
-              <strong>数据自己掌握</strong>
-              <p>一键导出完整 JSON 备份，导入恢复或清空重置全部在本机完成，不经过任何中间服务器。</p>
+              <strong>迁移数据</strong>
+              <p>换设备前，在「数据与备份」中导出备份。</p>
             </div>
           </div>
-
-          <div class="about-pills">
-            <span><CheckCircleFilled /> 无需账号或后端</span>
-            <span><CheckCircleFilled /> 无遥测与统计</span>
-            <span><CheckCircleFilled /> 纯客户端 JSON 备份</span>
-            <span><CheckCircleFilled /> 深浅主题自适应</span>
-          </div>
-          <p class="about-stack">Built locally with Vue 3 · Pinia · Ant Design Vue · IndexedDB</p>
         </section>
       </div>
     </div>
@@ -600,7 +706,7 @@ import { message } from 'ant-design-vue';
 import {
   AppstoreOutlined,
   BgColorsOutlined,
-  CheckCircleFilled,
+  ChromeOutlined,
   CheckOutlined,
   DatabaseOutlined,
   DeleteOutlined,
@@ -609,19 +715,26 @@ import {
   FileProtectOutlined,
   ImportOutlined,
   InfoCircleOutlined,
-  LockOutlined,
   PictureOutlined,
   ReloadOutlined,
-  SafetyCertificateOutlined,
   SettingOutlined,
   SyncOutlined,
   UploadOutlined,
 } from '@ant-design/icons-vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
+import BookmarkPlanPreview from '@/components/BookmarkPlanPreview.vue';
+import { FOLDER_LIMIT } from '@/utils/bookmarkPlan';
 import useDataStore from '@/stores/modules/data';
 import useThemeStore, { UI_RADIUS_MAX, UI_RADIUS_MIN } from '@/stores/modules/theme';
 import useGridStore from '@/stores/modules/grid';
 import useDesktopStore from '@/stores/modules/desktop';
+import useTopSites from '@/stores/modules/topSites';
+import useDockStore, {
+  DOCK_ICON_SIZE_MAX,
+  DOCK_ICON_SIZE_MIN,
+  DOCK_SUGGEST_COUNT_MAX,
+  DOCK_SUGGEST_COUNT_MIN,
+} from '@/stores/modules/dock';
 import {
   GRID_SIZES,
   GRID_TOKEN_KEYS,
@@ -630,6 +743,10 @@ import {
   getLayout,
 } from '@/utils/gridHelper';
 import { optimizeWallpaperImage } from '@/utils/wallpaperImage';
+import {
+  isChromeBookmarksAvailable,
+  readChromeBookmarks,
+} from '@/utils/browserBookmarks';
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -640,34 +757,99 @@ const data = useDataStore();
 const theme = useThemeStore();
 const grid = useGridStore();
 const desktop = useDesktopStore();
+const topSites = useTopSites();
+function clearSiteChoices() {
+  try { topSites.clearChoices(); }
+  catch { message.error('无法清除常用网站偏好'); }
+}
+const dock = useDockStore();
 
 const visible = computed({
   get: () => props.open,
   set: (value) => emit('update:open', value),
 });
 
+const modalOffset = ref({ x: 0, y: 0 });
+const dragState = ref(null);
+const modalStyle = computed(() => ({
+  '--settings-drag-x': `${modalOffset.value.x}px`,
+  '--settings-drag-y': `${modalOffset.value.y}px`,
+}));
+
+function resetModalPosition() {
+  modalOffset.value = { x: 0, y: 0 };
+  dragState.value = null;
+}
+
+function startModalDrag(event) {
+  if (event.button !== 0) return;
+  const modal = event.currentTarget?.closest('.ant-modal');
+  if (!modal) return;
+  const rect = modal.getBoundingClientRect();
+  dragState.value = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    originX: modalOffset.value.x,
+    originY: modalOffset.value.y,
+    baseLeft: rect.left - modalOffset.value.x,
+    baseTop: rect.top - modalOffset.value.y,
+    width: rect.width,
+    height: rect.height,
+  };
+  event.currentTarget.setPointerCapture?.(event.pointerId);
+  event.preventDefault();
+}
+
+function moveModalDrag(event) {
+  const state = dragState.value;
+  if (!state || state.pointerId !== event.pointerId) return;
+  const margin = 12;
+  const minX = margin - state.baseLeft;
+  const maxX = window.innerWidth - margin - (state.baseLeft + state.width);
+  const minY = margin - state.baseTop;
+  const maxY = window.innerHeight - margin - (state.baseTop + state.height);
+  const nextX = state.originX + event.clientX - state.startX;
+  const nextY = state.originY + event.clientY - state.startY;
+  modalOffset.value = {
+    x: Math.min(maxX, Math.max(minX, nextX)),
+    y: Math.min(maxY, Math.max(minY, nextY)),
+  };
+}
+
+function endModalDrag(event) {
+  if (!dragState.value || dragState.value.pointerId !== event.pointerId) return;
+  event.currentTarget.releasePointerCapture?.(event.pointerId);
+  dragState.value = null;
+}
+
 const tabs = [
   { key: 'appearance', label: '外观与网格', hint: '主题、背景与尺寸', icon: BgColorsOutlined },
   { key: 'data', label: '数据与备份', hint: '本地数据与迁移', icon: DatabaseOutlined },
-  { key: 'about', label: '关于 Y-Tab', hint: '版本与设计说明', icon: InfoCircleOutlined },
+  { key: 'about', label: '关于 Y-Tab', hint: '版本与使用提示', icon: InfoCircleOutlined },
 ];
 const activeTab = ref('appearance');
 
 const modeOptions = [
-  { value: 'light', label: '浅色', hint: '明亮清爽', icon: 'sun' },
-  { value: 'dark', label: '深色', hint: '沉浸专注', icon: 'moon' },
-  { value: 'system', label: '跟随系统', hint: '自动切换', icon: 'system' },
+  { value: 'light', label: '浅色', icon: 'sun' },
+  { value: 'dark', label: '深色', icon: 'moon' },
+  { value: 'system', label: '跟随系统', icon: 'system' },
+];
+const dockPositionOptions = [
+  { value: 'bottom', label: '屏幕底部' },
+  { value: 'left', label: '屏幕左侧' },
+  { value: 'right', label: '屏幕右侧' },
 ];
 const textEffectOptions = [
-  { value: 'auto', label: '自动', hint: '跟随明暗主题，稳定清晰' },
-  { value: 'outline', label: '轮廓', hint: '细描边与柔光，复杂背景更清晰' },
-  { value: 'shadow', label: '阴影', hint: '自然投影，适合明亮摄影壁纸' },
+  { value: 'auto', label: '自动' },
+  { value: 'outline', label: '轮廓' },
+  { value: 'shadow', label: '阴影' },
 ];
 const fontOptions = [
-  { value: 'system', label: '系统无衬线', hint: '克制、清晰的 Apple 式现代感', family: 'var(--font-system)' },
-  { value: 'rounded', label: '圆体', hint: '亲和、轻松的圆润字形', family: 'var(--font-desktop)' },
-  { value: 'editorial', label: '杂志衬线', hint: '像壁纸上的刊物标题', family: 'Georgia, "Songti SC", serif' },
-  { value: 'mono', label: '等宽', hint: '理性、有节奏的数字美学', family: '"Cascadia Code", Consolas, monospace' },
+  { value: 'system', label: '系统无衬线', family: 'var(--font-system)' },
+  { value: 'rounded', label: '圆体', family: 'var(--font-desktop)' },
+  { value: 'editorial', label: '杂志衬线', family: 'Georgia, "Songti SC", serif' },
+  { value: 'mono', label: '等宽', family: '"Cascadia Code", Consolas, monospace' },
 ];
 const accentPresets = ['#0066cc', '#2563eb', '#7c3aed', '#0891b2', '#059669', '#d97706', '#e11d48'];
 const wallpaperModeOptions = [
@@ -772,8 +954,8 @@ function handleResetGrid() {
 function legendShapeStyle(size) {
   const layout = getLayout(size);
   return {
-    width: `${layout.cols === 3 ? 23 : 12}px`,
-    height: `${layout.rows === 3 ? 23 : 12}px`,
+    width: `${12 + (layout.spanCols - 1) * 6}px`,
+    height: `${12 + (layout.spanRows - 1) * 6}px`,
   };
 }
 
@@ -784,6 +966,55 @@ const clearing = ref(false);
 const pendingImport = ref(null);
 const showClearConfirm = ref(false);
 const importInputRef = ref(null);
+const browserBookmarksAvailable = computed(() => isChromeBookmarksAvailable());
+const browserImporting = ref(false);
+const browserImportPreview = ref(null);
+
+function onClearDockUsage() {
+  dock.clearUsage();
+  message.success('已清空 Dock 推荐记录');
+}
+
+async function prepareBrowserImport() {
+  if (browserImporting.value) return;
+  if (!browserBookmarksAvailable.value) {
+    message.error('请先加载 Y-Tab Chrome 扩展，再读取浏览器收藏夹');
+    return;
+  }
+  browserImporting.value = true;
+  try {
+    const entries = await readChromeBookmarks();
+    if (!entries.length) {
+      message.info('Chrome 收藏夹中没有可导入的 http 或 https 网址');
+      browserImportPreview.value = null;
+      return;
+    }
+    const plan = desktop.previewImport(entries);
+    browserImportPreview.value = plan.count ? plan : null;
+    if (!plan.count) message.info('这些网址都已存在，没有需要新增的书签');
+  } catch (error) {
+    message.error(error?.message || '读取 Chrome 收藏夹失败');
+  } finally {
+    browserImporting.value = false;
+  }
+}
+
+async function confirmBrowserImport() {
+  const preview = browserImportPreview.value;
+  if (!preview || browserImporting.value) return;
+  browserImporting.value = true;
+  try {
+    const counts = await desktop.applyImport(toRaw(preview));
+    dock.reloadFromData();
+    browserImportPreview.value = null;
+    const skipped = counts.skipped ? `，跳过 ${counts.skipped} 个重复网址` : '';
+    message.success(`导入完成：${counts.bookmarks} 个书签，${counts.groups} 个新文件夹${skipped}`);
+  } catch (error) {
+    message.error(error?.message || '导入 Chrome 收藏夹失败');
+  } finally {
+    browserImporting.value = false;
+  }
+}
 
 function makeStamp() {
   return new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -793,7 +1024,7 @@ async function handleExport() {
   if (exporting.value) return;
   exporting.value = true;
   try {
-    await Promise.all([theme.flush(), grid.flush(), desktop.persist()]);
+    await Promise.all([theme.flush(), grid.flush(), desktop.flush(), dock.flush()]);
     const payload = await data.exportData();
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -850,13 +1081,16 @@ async function confirmImport() {
   importing.value = true;
   const fileInfo = pendingImport.value;
   try {
+    dock.discardPendingWrites();
     // pendingImport 是深层响应式对象；IndexedDB 只能结构化克隆原始 JSON 数据。
     const counts = await data.importData(toRaw(fileInfo.raw));
     desktop.setEditMode(false);
-    theme.reloadFromData();
+    await theme.reloadFromData();
     grid.reloadFromData();
     await desktop.init(true);
+    dock.reloadFromData();
     pendingImport.value = null;
+    browserImportPreview.value = null;
     showClearConfirm.value = false;
     message.success(`导入完成：${counts.groups} 个文件夹、${counts.bookmarks} 个书签`);
   } catch (error) {
@@ -870,7 +1104,9 @@ async function handleClearAll() {
   if (clearing.value) return;
   clearing.value = true;
   try {
+    dock.discardPendingWrites();
     await data.clearAll();
+    await topSites.reset();
     try {
       localStorage.removeItem('theme');
       localStorage.removeItem('ytab_theme_mode');
@@ -879,12 +1115,15 @@ async function handleClearAll() {
       // 忽略被禁用的本地存储。
     }
     desktop.setEditMode(false);
-    theme.reloadFromData();
+    await theme.reloadFromData();
     grid.reloadFromData();
     await desktop.init(true);
+    dock.reloadFromData();
     pendingImport.value = null;
+    browserImportPreview.value = null;
     showClearConfirm.value = false;
-    message.success('已清空全部本地数据并恢复初始桌面');
+    if (topSites.error) message.warning(`已恢复初始桌面。${topSites.error}`);
+    else message.success('已清空全部本地数据并恢复初始桌面');
   } catch (error) {
     message.error(error?.message || '清空数据失败');
   } finally {
@@ -898,13 +1137,24 @@ function handleClose() {
 
 watch(
   () => props.open,
+  () => {
+    // 每次重新打开都回到默认位置，不沿用上一次拖动后的偏移。
+    resetModalPosition();
+  },
+  { flush: 'sync' },
+);
+
+watch(
+  () => props.open,
   (open) => {
     if (open) {
       activeTab.value = 'appearance';
       pendingImport.value = null;
+      browserImportPreview.value = null;
       showClearConfirm.value = false;
     } else {
       pendingImport.value = null;
+      browserImportPreview.value = null;
       showClearConfirm.value = false;
       if (accentFrame) {
         cancelAnimationFrame(accentFrame);
@@ -920,7 +1170,9 @@ watch(
 <style scoped>
 .settings-shell {
   display: flex;
-  height: calc(var(--settings-height) - 100px);
+  flex: 1;
+  min-height: 0;
+  height: auto;
   margin-top: 18px;
   border-top: 1px solid var(--border);
 }
@@ -958,8 +1210,8 @@ watch(
 }
 
 .settings-nav-item.is-active {
-  color: var(--text);
-  background: rgba(var(--accent-rgb), 0.14);
+  color: #fff;
+  background: var(--accent);
 }
 
 .settings-nav-icon {
@@ -975,8 +1227,13 @@ watch(
 }
 
 .settings-nav-item.is-active .settings-nav-icon {
-  color: var(--text);
-  background: var(--surface-solid);
+  color: var(--accent);
+  background: #fff;
+}
+
+.settings-nav-item.is-active .settings-nav-copy small,
+.settings-nav-item.is-active .settings-nav-arrow {
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .settings-nav-copy {
@@ -1012,20 +1269,14 @@ watch(
   transform: translateX(0);
 }
 
-.settings-nav-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding: 14px 9px 2px;
-  color: var(--faint);
-  font-size: 10.5px;
-  line-height: 1.55;
+.settings-modal-drag-handle {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
 
-.settings-nav-note :deep(.anticon) {
-  color: var(--success);
-  font-size: 14px;
+.settings-modal-drag-handle:active {
+  cursor: grabbing;
 }
 
 .settings-content {
@@ -1054,7 +1305,7 @@ watch(
 
 .panel-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
@@ -1066,14 +1317,6 @@ watch(
   font-size: 17px;
   font-weight: 680;
   letter-spacing: -0.02em;
-}
-
-.panel-heading p {
-  max-width: 515px;
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.65;
 }
 
 .panel-reset-button {
@@ -1128,6 +1371,8 @@ watch(
   font-size: 11px;
   line-height: 1.5;
 }
+.browser-sites-setting { margin-top: 10px; cursor: default; }
+.browser-sites-setting .panel-reset-button { align-self: flex-start; padding-left: 0; }
 /* ---------- 外观 ---------- */
 .pref-block {
   margin-bottom: 17px;
@@ -1146,8 +1391,7 @@ watch(
   font-weight: 650;
 }
 
-.pref-label > span,
-.pref-label > div > span {
+.pref-label > span {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
@@ -1165,7 +1409,7 @@ watch(
   align-items: center;
   gap: 9px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   color: var(--text);
   background: transparent;
@@ -1180,9 +1424,14 @@ watch(
 }
 
 .mode-option.is-active {
-  border-color: rgba(var(--accent-rgb), 0.55);
-  background: rgba(var(--accent-rgb), 0.065);
-  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.07);
+  border-color: transparent;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.mode-option.is-active .mode-check {
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .mode-swatch {
@@ -1217,22 +1466,10 @@ watch(
 }
 
 .mode-copy {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
-  gap: 1px;
-}
-
-.mode-copy strong {
   font-size: 14px;
   font-weight: 650;
   white-space: nowrap;
-}
-
-.mode-copy small {
-  color: var(--muted);
-  font-size: 12px;
-  white-space: normal;
 }
 
 .mode-check {
@@ -1278,33 +1515,9 @@ watch(
   background: var(--surface-solid);
 }
 
-.text-effect-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border-radius: var(--radius-control);
-  color: var(--muted);
-  background: rgba(var(--accent-rgb), 0.055);
-  font-size: 10.5px;
-  line-height: 1.55;
-}
-
-.text-effect-note > span {
-  min-width: 0;
-}
-
-.text-effect-note .anticon {
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: var(--accent);
-  font-size: 11px;
-}
-
-.text-effect-note strong {
-  color: var(--text-soft);
-  font-weight: 650;
+.switch-row + .accent-row,
+.switch-row + .wallpaper-box {
+  margin-top: 12px;
 }
 
 .accent-row {
@@ -1335,7 +1548,8 @@ watch(
 }
 
 .accent-swatch.is-active {
-  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 3.5px var(--swatch-color);
+  box-shadow: none;
+  transform: scale(1.1);
 }
 
 .accent-custom {
@@ -1477,15 +1691,9 @@ watch(
   white-space: nowrap;
 }
 
-.wallpaper-copy > p {
-  margin: 3px 0 9px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.6;
-}
-
 .wallpaper-mode-switch {
   display: inline-flex;
+  margin-top: 9px;
   align-items: center;
   flex-wrap: wrap;
   gap: 2px;
@@ -1501,7 +1709,7 @@ watch(
   gap: 5px;
   padding: 5px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   color: var(--muted);
   background: transparent;
   font: inherit;
@@ -1518,9 +1726,9 @@ watch(
 }
 
 .wallpaper-mode-button.is-active {
-  color: var(--accent);
-  background: var(--surface-solid);
-  box-shadow: 0 2px 7px rgba(16, 24, 40, 0.09), inset 0 0 0 1px var(--border);
+  color: #fff;
+  background: var(--accent);
+  box-shadow: none;
 }
 
 .wallpaper-mode-button :deep(svg) {
@@ -1561,6 +1769,7 @@ watch(
 }
 
 .wallpaper-thumb {
+  position: relative;
   aspect-ratio: 3 / 2;
   min-width: 0;
   padding: 0;
@@ -1580,8 +1789,22 @@ watch(
 }
 
 .wallpaper-thumb.is-selected {
-  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--accent), 0 5px 12px rgba(var(--accent-rgb), 0.28);
+  border-color: transparent;
+  box-shadow: 0 5px 12px rgba(var(--accent-rgb), 0.28);
   transform: translateY(-2px);
+}
+
+.wallpaper-thumb.is-selected::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  color: #fff;
+  background: color-mix(in srgb, var(--accent) 78%, transparent);
+  content: '✓';
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .wallpaper-thumb:focus-visible,
@@ -1597,61 +1820,9 @@ watch(
 
 .grid-label {
   flex-direction: row;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
-}
-
-.grid-label > div {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.formula-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px 6px;
-  margin-bottom: 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-chip);
-  background: var(--soft-fill);
-  color: var(--muted);
-  font-size: 10.5px;
-  line-height: 1.6;
-}
-
-.formula-bar code,
-.grid-explainer code,
-.about-feature code,
-.legend-copy code {
-  font-family: 'Cascadia Code', 'Consolas', 'SFMono-Regular', monospace;
-  font-size: 0.95em;
-}
-
-.formula-bar code {
-  color: var(--text-soft);
-}
-
-.formula-bar strong {
-  color: var(--accent);
-  font-family: 'Cascadia Code', 'Consolas', monospace;
-  font-size: 10.5px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.formula-equal {
-  color: var(--faint);
-}
-
-.formula-divider {
-  width: 1px;
-  height: 12px;
-  margin: 0 3px;
-  background: var(--border-strong);
 }
 
 .grid-workbench {
@@ -1685,17 +1856,7 @@ watch(
 }
 
 .token-head label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
   font-weight: 600;
-}
-
-.token-head code {
-  color: var(--faint);
-  font-family: 'Cascadia Code', 'Consolas', monospace;
-  font-size: 10px;
-  font-weight: 400;
 }
 
 .token-head > span {
@@ -1802,7 +1963,7 @@ watch(
 
 .size-legend {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
   margin-top: 13px;
 }
@@ -1838,6 +1999,7 @@ watch(
 
 .legend-copy code {
   color: var(--faint);
+  font-family: 'Cascadia Code', 'Consolas', 'SFMono-Regular', monospace;
   font-size: 9px;
   font-weight: 400;
 }
@@ -1848,69 +2010,7 @@ watch(
   white-space: nowrap;
 }
 
-.grid-explainer {
-  margin: 12px 0 0;
-  padding-top: 10px;
-  border-top: 1px dashed var(--border);
-  color: var(--muted);
-  font-size: 10.5px;
-  line-height: 1.7;
-}
-
-.grid-explainer code {
-  color: var(--text-soft);
-}
-
 /* ---------- 数据 ---------- */
-.vault-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 13px;
-  padding: 13px;
-  border: 1px solid color-mix(in srgb, var(--success) 22%, transparent);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--success) 6%, transparent);
-}
-
-.vault-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 35px;
-  height: 35px;
-  border-radius: var(--radius-chip);
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 13%, transparent);
-  font-size: 18px;
-}
-
-.vault-banner strong {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 650;
-}
-
-.vault-badge {
-  padding: 2px 6px;
-  border-radius: 5px;
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 13%, transparent);
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.vault-banner p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.65;
-}
-
 .data-stats {
   display: grid;
   grid-template-columns: 1fr 1fr 1.55fr;
@@ -2149,7 +2249,7 @@ watch(
 /* ---------- 关于 ---------- */
 .about-hero {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 17px;
   margin-bottom: 21px;
   padding: 17px;
@@ -2172,13 +2272,6 @@ watch(
   letter-spacing: -0.04em;
   background: var(--accent);
   box-shadow: 0 13px 26px rgba(var(--accent-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.about-eyebrow {
-  color: var(--accent);
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 0.13em;
 }
 
 .about-hero h3 {
@@ -2248,42 +2341,6 @@ watch(
   color: var(--muted);
   font-size: 10.5px;
   line-height: 1.7;
-}
-
-.about-feature code {
-  color: var(--text-soft);
-  font-size: 9.5px;
-}
-
-.about-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 16px;
-}
-
-.about-pills span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 99px;
-  color: var(--text-soft);
-  background: var(--soft-fill);
-  font-size: 10px;
-}
-
-.about-pills :deep(.anticon) {
-  color: var(--success);
-  font-size: 10px;
-}
-
-.about-stack {
-  margin: 14px 0 0;
-  color: var(--faint);
-  font-size: 9.5px;
-  letter-spacing: 0.035em;
-  text-align: center;
 }
 
 /* ---------- macOS 外观 ---------- */
@@ -2364,8 +2421,7 @@ watch(
   }
 
   .settings-nav-copy small,
-  .settings-nav-arrow,
-  .settings-nav-note {
+  .settings-nav-arrow {
     display: none;
   }
 
@@ -2410,16 +2466,24 @@ watch(
     gap: 6px;
   }
 
-  .mode-grid {
-    grid-template-columns: 1fr;
+  .color-mode-grid,
+  .dock-position-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .mode-option {
-    padding: 7px 9px;
+    gap: 4px;
+    padding: 7px 4px;
   }
 
-  .mode-copy small {
-    display: none;
+  .mode-option .mode-swatch {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+
+  .mode-option .mode-copy {
+    font-size: 13px;
   }
 
   .appearance-fields {
@@ -2476,24 +2540,47 @@ watch(
 
 .ytab-modal.settings-modal .ant-modal {
   position: absolute;
-  inset: 12px 12px auto auto;
+  inset: 32px 32px auto auto;
   margin: 0;
   padding: 0;
   max-width: none;
+  max-height: calc(100dvh - 64px);
+  min-width: min(560px, calc(100dvw - 64px));
+  min-height: min(420px, calc(100dvh - 64px));
+  max-width: calc(100dvw - 64px);
+  height: var(--settings-height);
+  overflow: hidden;
+  resize: both;
+  transform: translate(var(--settings-drag-x, 0px), var(--settings-drag-y, 0px));
+}
+
+.ytab-modal.settings-modal .ant-modal.is-dragging {
+  transition: none !important;
 }
 
 .ytab-modal.settings-modal .ant-modal-content {
   pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 @media (max-width: 840px) {
   .ytab-modal.settings-modal .ant-modal {
-    inset: auto 12px 8px;
+    inset: 12px;
+    max-width: calc(100dvw - 24px);
+    max-height: calc(100dvh - 24px);
+    min-width: 0;
+    min-height: 0;
   }
 }
 
 .ytab-modal.settings-modal .ant-modal-body {
   container: settings / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   padding: 0;
 }
 
@@ -2554,6 +2641,247 @@ watch(
 
 .clock-settings-block .switch-row {
   width: 100%;
+}
+
+.dock-settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dock-settings-head {
+  margin-bottom: 0;
+}
+
+.dock-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dock-settings-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dock-position-label {
+  margin: 10px 0 8px;
+}
+
+.dock-position-label strong {
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dock-position-grid {
+  margin-bottom: 14px;
+}
+
+.dock-position-option {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.dock-size-row {
+  margin: 0;
+}
+
+.dock-suggest-count-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--soft-fill);
+}
+
+.dock-suggest-count-row .pref-label {
+  gap: 2px;
+}
+
+.dock-suggest-count-row .token-control {
+  gap: 8px;
+}
+
+.dock-suggest-count-row .token-control .ant-slider {
+  flex: 1;
+  margin: 5px 3px 8px;
+}
+
+.dock-manage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 2px 2px 0;
+}
+
+.dock-manage-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dock-manage-summary small {
+  color: var(--faint);
+  font-size: 10.5px;
+}
+
+.browser-import-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  margin: 0 0 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel-glass));
+}
+
+.browser-import-card.is-unavailable {
+  border-color: var(--border);
+  background: var(--soft-fill);
+}
+
+.browser-import-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-size: 21px;
+}
+
+.browser-import-copy {
+  min-width: 0;
+}
+
+.browser-import-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.browser-import-title strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.browser-import-badge {
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.browser-import-copy p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.browser-import-button {
+  white-space: nowrap;
+}
+
+.browser-import-preview {
+  margin: -2px 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel-glass);
+  box-shadow: 0 8px 24px color-mix(in srgb, #000 8%, transparent);
+}
+
+.browser-import-preview-heading,
+.browser-import-preview-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.browser-import-preview-heading strong,
+.browser-import-preview-heading span {
+  display: block;
+}
+
+.browser-import-preview-heading strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.browser-import-preview-heading span,
+.browser-import-preview-actions > span {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.browser-import-close {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.browser-import-close:hover {
+  color: var(--text);
+  background: var(--soft-fill);
+}
+
+
+.browser-import-preview-actions {
+  align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.browser-import-preview-actions > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@container settings (max-width: 640px) {
+  .browser-import-card {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .browser-import-button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .browser-import-preview-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .browser-import-preview-actions > div {
+    justify-content: flex-end;
+  }
 }
 
 @container settings (max-width: 760px) {

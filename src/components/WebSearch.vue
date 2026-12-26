@@ -139,6 +139,7 @@ function clearQuery() {
   position: relative;
   z-index: 30;
   width: min(100%, 620px);
+  container-type: inline-size;
 }
 
 .web-search:not(:focus-within) .ai-hint {
@@ -383,6 +384,22 @@ function clearQuery() {
     max-width: 110px;
     padding-inline: 9px 24px;
     font-size: 12px;
+  }
+}
+
+/* 侧边 Dock 会压缩可用宽度。清除按钮出现后也要留出输入文字的空间。 */
+@container (max-width: 264px) {
+  .web-search-icon {
+    display: none;
+  }
+
+  .web-search-select {
+    max-width: calc(100cqi - 140px);
+    padding-inline: 6px 18px;
+  }
+
+  .web-search-chevron {
+    right: 6px;
   }
 }
 

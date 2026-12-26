@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Y-Tab · 本地书签桌面",
+  "short_name": "Y-Tab",
+  "version": "2.1.0",
+  "description": "本地优先的新标签页，支持导入 Chrome 收藏夹并自动分类。",
+  "permissions": [
+    "bookmarks"
+  ],
+  "optional_permissions": ["topSites", "favicon"],
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  },
+  "action": {
+    "default_title": "打开 Y-Tab"
+  },
+  "icons": {
+    "16": "pwa-192x192.png",
+    "48": "pwa-192x192.png",
+    "128": "pwa-192x192.png"
+  }
+}

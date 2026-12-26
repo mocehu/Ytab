@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#3969cf" />
+    <meta name="description" content="用 Y-Tab 把新标签页变成书签桌面。支持多桌面、文件夹、快捷搜索和每日壁纸，无需注册。下载 Chrome 插件，或直接进入网页版。" />
+    <title>Y-Tab 新标签页 · 你的专属书签桌面</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./landing/style.css" />
+    <script src="./landing/main.js" defer></script>
+  </head>
+  <body id="top">
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+      <symbol id="arrow-up-right" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+      <symbol id="chrome" viewBox="0 0 24 24" stroke="none">
+        <path fill="#ea4335" d="M1.61 6A12 12 0 0 1 22.4 6H12a6 6 0 0 0-5.2 9Z"/>
+        <path fill="#fbbc04" d="M22.39 6A12 12 0 0 1 12 24l5.2-9A6 6 0 0 0 12 6Z"/>
+        <path fill="#34a853" d="M12 24A12 12 0 0 1 1.61 6l5.2 9a6 6 0 0 0 10.39 0Z"/>
+        <circle cx="12" cy="12" r="6" fill="#fff"/><circle cx="12" cy="12" r="4.8" fill="#4285f4"/>
+      </symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/>
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+      <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="nav-wrap">
+        <a class="brand" href="#top" aria-label="Y-Tab 首页"><img src="./icon.svg" width="40" height="40" alt="" />Y-Tab</a>
+        <button class="menu-toggle" aria-expanded="false" aria-controls="nav" aria-label="导航菜单" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
+        </button>
+        <nav id="nav" aria-label="主导航">
+          <a href="#top" aria-current="location">首页</a>
+          <a href="#features">功能介绍</a>
+          <a href="#start">安装指南</a>
+          <a href="#boundary">常见问题</a>
+          <a class="github" href="https://github.com/mocehu/Ytab" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" stroke="none" fill="currentColor" aria-hidden="true">
+              <path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.25.8-.56v-2.2c-3.3.7-4-1.4-4-1.4-.53-1.33-1.3-1.7-1.3-1.7-1.06-.72.08-.7.08-.7 1.17.1 1.8 1.2 1.8 1.2 1.05 1.8 2.74 1.28 3.43.98.1-.78.41-1.28.75-1.58-2.6-.3-5.34-1.3-5.34-5.8 0-1.28.46-2.32 1.2-3.14-.12-.3-.52-1.49.11-3.1 0 0 .98-.32 3.22 1.2a11.1 11.1 0 0 1 5.87 0c2.24-1.52 3.2-1.2 3.2-1.2.65 1.61.25 2.8.12 3.1.76.82 1.2 1.86 1.2 3.15 0 4.5-2.74 5.48-5.35 5.78.42.36.8 1.08.8 2.2v3.2c0 .32.22.67.81.56A11.7 11.7 0 0 0 12 .6Z"/>
+            </svg>GitHub
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="headline">
+        <div class="sky-art" aria-hidden="true">
+          <svg class="flight" viewBox="0 0 410 233" fill="none">
+            <path d="M411 221c-69-10-144-75-116-116 23-33 55 18 15 47-51 37-146-16-209-70" stroke="white" stroke-width="2.2" stroke-dasharray="6 10" stroke-linecap="round" opacity=".74"/>
+            <g class="plane">
+              <path d="M10 9 155 42 96 65Z" fill="#fff"/>
+              <path d="M10 9 96 65 78 99Z" fill="#aecfff"/>
+              <path d="m78 99 4-24 18 6Z" fill="#669ae8"/>
+              <path d="m10 9 72 66 49 15Z" fill="#f1f8ff"/>
+              <path d="m10 9 121 81-35-25Z" fill="#d5e9ff"/>
+            </g>
+          </svg>
+        </div>
+        <h1 id="headline">你的专属新标签页</h1>
+        <p class="tagline">自由整理书签，快速搜索网页，换上喜欢的壁纸</p>
+        <div class="hero-actions">
+          <a class="button primary" href="./downloads/Y-Tab-extension.zip" download>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#chrome"/></svg>下载 Chrome 插件
+          </a>
+          <a class="button secondary" href="./index.html">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#globe"/></svg>进入网页版
+          </a>
+        </div>
+
+        <div id="screens" class="showcase" role="region" aria-label="桌面外观预览" aria-roledescription="轮播图">
+          <div class="browser">
+            <div class="browser-bar">
+              <span class="lights" aria-hidden="true"></span>
+              <span class="tab-title"><img src="./icon.svg" width="16" height="16" alt="" />Y-Tab 新标签页</span>
+              <button type="button" class="zoom" aria-label="放大桌面预览" title="放大桌面预览">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+              </button>
+            </div>
+            <picture>
+              <source media="(max-width: 600px)" srcset="./landing/compact.webp" />
+              <img class="desktop" src="./landing/workspace.webp" alt="山湖晨光壁纸下的 Y-Tab 桌面，包含时钟、搜索框、桌面标签和书签" width="1904" height="1144" fetchpriority="high" />
+            </picture>
+          </div>
+          <button class="previous slide-button" aria-label="上一张桌面预览" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#chevron"/></svg></button>
+          <button class="next slide-button" aria-label="下一张桌面预览" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#chevron"/></svg></button>
+          <div class="slide-options" role="group" aria-label="选择预览外观">
+            <button type="button" aria-label="山湖晨光" aria-pressed="true" data-screen="workspace" data-compact="compact"></button>
+            <button type="button" aria-label="简约浅色" aria-pressed="false" data-screen="light" data-compact="compact-light"></button>
+            <button type="button" aria-label="极光深色" aria-pressed="false" data-screen="dark" data-compact="compact-dark"></button>
+          </div>
+          <span class="sr-only slide-status" aria-live="polite" aria-atomic="true"></span>
+        </div>
+      </section>
+
+      <section class="features wrap" id="features" aria-labelledby="features-title">
+        <h2 id="features-title">把常用网站放在顺手的位置</h2>
+        <div class="tour">
+          <div class="tour-options" role="group" aria-label="切换功能预览">
+            <button type="button" aria-pressed="true" data-image="folder" data-alt="设计灵感文件夹中的六个书签">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/></svg>
+              <span>桌面与文件夹</span>
+              <small>工作和阅读各用一个桌面。把同类书签拖进文件夹，常用的固定到 Dock。</small>
+            </button>
+            <button type="button" aria-pressed="false" data-image="search" data-alt="搜索「设计」后列出的书签及其所在的桌面和文件夹">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+              <span>快捷搜索</span>
+              <small>按 Ctrl + K，输入名称、网址或文件夹名，就能跨桌面查找书签。按回车直接打开。</small>
+            </button>
+            <button type="button" aria-pressed="false" data-image="appearance" data-alt="外观与网格设置中的颜色模式、强调色和桌面标题">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.4"/><path d="m3 17 4-4 3.5 3.5 5.5-6 5 5"/></svg>
+              <span>个性化外观</span>
+              <small>用自己的照片做背景，或每天自动换一张壁纸。深浅模式、图标大小和间距都能调整。</small>
+            </button>
+          </div>
+          <button type="button" class="tour-preview" aria-label="放大功能预览">
+            <img src="./landing/folder.webp" alt="设计灵感文件夹中的六个书签" width="1600" height="960" loading="lazy" />
+          </button>
+        </div>
+      </section>
+
+      <section class="install" id="start" aria-labelledby="install-title">
+        <div class="wrap">
+          <h2 id="install-title">安装到 Chrome</h2>
+          <p>想先试一试？<a href="./index.html">直接进入网页版 <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#arrow-up-right"/></svg></a></p>
+          <ol>
+            <li>
+              <h3>下载并解压插件</h3>
+              <p>将 ZIP 解压到准备长期保留的文件夹。安装后请保留这个文件夹。</p>
+              <a href="./downloads/Y-Tab-extension.zip" download><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#download"/></svg>下载插件 ZIP</a>
+            </li>
+            <li>
+              <h3>开启开发者模式</h3>
+              <p>把下面的地址粘贴到 Chrome 地址栏，按回车，打开右上角的「开发者模式」。</p>
+              <button class="copy-address" aria-label="复制 Chrome 扩展管理页地址" type="button">
+                <code>chrome://extensions/</code><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#copy"/></svg>
+              </button>
+              <span class="copy-message" role="status"></span>
+            </li>
+            <li>
+              <h3>加载解压后的文件夹</h3>
+              <p>点击「加载已解压的扩展程序」，选择包含 manifest.json 的文件夹。新建标签页即可使用。</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="faq wrap" id="boundary" aria-labelledby="faq-title">
+        <h2 id="faq-title">常见问题</h2>
+        <details open>
+          <summary>Chrome 插件和网页版有什么区别？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
+          <p>插件会接管 Chrome 新标签页，可以读取收藏夹，还能在你授权后显示浏览器常用网站。网页版打开就能用，支持安装为 PWA，无法直接读取浏览器收藏夹或常用网站。</p>
+          <p>两个版本都支持多桌面、文件夹、搜索、壁纸和 JSON 备份。数据分别保存在本地，不会自动同步。</p>
+        </details>
+        <details>
+          <summary>怎样导入 Chrome 收藏夹？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
+          <p>安装插件后，打开「设置 → 数据与备份」，点击「读取收藏夹」。检查分类预览，确认后就能按主题生成桌面和文件夹。原来的 Chrome 收藏夹会保留。</p>
+        </details>
+        <details>
+          <summary>我需要注册账号吗？书签存在哪里？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
+          <p>无需账号。书签、桌面布局和设置都保存在当前浏览器中。加载网站图标、获取网页标题和在线壁纸时，会按需访问相应的网络服务。</p>
+        </details>
+        <details>
+          <summary>换浏览器或电脑，怎样带走书签？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
+          <p>在「设置 → 数据与备份」导出 JSON 文件，再到新浏览器的 Y-Tab 中恢复。恢复会覆盖目标端的数据，请先备份。清除网站数据或卸载插件前也建议导出备份。</p>
+        </details>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <a class="brand" href="#top"><img src="./icon.svg" alt="" width="32" height="32"/>Y-Tab</a>
+      <a href="./index.html">网页版</a>
+      <a href="./downloads/Y-Tab-extension.zip" download>Chrome 插件</a>
+      <a href="https://github.com/mocehu/Ytab" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </footer>
+
+    <dialog aria-label="放大预览">
+      <form method="dialog">
+        <button type="submit" aria-label="关闭预览" autofocus><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></button>
+      </form>
+      <img alt="" />
+    </dialog>
+  </body>
+</html>
