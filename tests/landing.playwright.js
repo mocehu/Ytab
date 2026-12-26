@@ -3,7 +3,8 @@ async page => {
   const url = new URL(page.url());
   const ctx = await page.context().browser().newContext({ reducedMotion: 'reduce', hasTouch: true });
   const errors = [];
-  const widths = [320, 390, 480, 600, 601, 768, 800, 801, 900, 1024, 1280, 1440, 1920];
+  const widths = [320, 375, 390, 480, 500, 501, 600, 601, 768, 800, 801, 900, 1024, 1280, 1366, 1440, 1920];
+  const heights = { 320: 640, 375: 667, 1280: 720, 1366: 768, 1440: 900, 1920: 1080 };
   const check = (pass, message) => { if (!pass) throw new Error(message); };
   try {
     const tab = await ctx.newPage();
@@ -14,13 +15,16 @@ async page => {
     });
     await tab.goto(url.href);
     const screen = tab.locator('.desktop');
+    const shots = tab.locator('.feature-shot');
+    const shotNames = ['classify', 'dock', 'recent', 'corners', 'grid'];
+    check(await shots.count() === shotNames.length, '特色截图数量不符');
     const checkImage = async (img, name) => {
-      await img.evaluate(el => el.decode());
+      await img.evaluate(el => { el.loading = 'eager'; return el.decode(); });
       const src = await img.evaluate(el => el.currentSrc);
       check(src === new URL('./landing/' + name + '.webp', url).href, src);
     };
     for (const width of widths) {
-      await tab.setViewportSize({ width, height: width === 1280 ? 720 : 844 });
+      await tab.setViewportSize({ width, height: heights[width] || 844 });
       await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const issues = await tab.evaluate(() => {
         const problems = [];
@@ -31,12 +35,14 @@ async page => {
           if (box.left < -1 || box.right > innerWidth + 1) problems.push(el.outerHTML.slice(0, 80));
         }
         const box = selector => document.querySelector(selector).getBoundingClientRect();
+        if (box('.desktop').bottom > innerHeight) problems.push('首屏 Dock 被裁掉');
         if (box('.button.primary').height > 66 || box('.button.secondary').height > 66) problems.push('按钮换行');
         if (box('.tour-options [aria-pressed=true] small').bottom > box('.tour-preview').top && innerWidth <= 800) problems.push('介绍和截图重叠');
         return problems;
       });
       check(!issues.length, width + 'px ' + issues.join(', '));
       await checkImage(screen, width <= 600 ? 'compact' : 'workspace');
+      await checkImage(shots.first().locator('img'), width <= 500 ? 'compact-classify' : 'classify');
     }
     for (const width of [1440, 390]) {
       await tab.setViewportSize({ width, height: 850 });
@@ -60,6 +66,23 @@ async page => {
         if (mobile) check(!await tab.locator('nav').isVisible(), '移动导航未关闭');
       };
       await navigate('features');
+      for (const [index, name] of shotNames.entries()) {
+        const shot = shots.nth(index);
+        const expected = mobile && index === 0 ? 'compact-classify' : name;
+        const img = shot.locator('img');
+        await checkImage(img, expected);
+        const alt = await img.getAttribute('alt');
+        check(alt && await img.evaluate(el => Math.abs(el.clientHeight - el.clientWidth * el.naturalHeight / el.naturalWidth) < 2),
+          '特色截图缺少说明或变形 ' + name);
+        if (mobile) await shot.tap();
+        else await shot.press('Enter');
+        const enlarged = tab.locator('dialog[open] img');
+        await checkImage(enlarged, expected);
+        check(await enlarged.getAttribute('alt') === alt, '放大图说明不一致 ' + name);
+        await tab.keyboard.press('Escape');
+        await tab.locator('dialog').waitFor({ state: 'hidden' });
+        if (!mobile) check(await shot.evaluate(el => el === document.activeElement), '关闭预览后焦点丢失');
+      }
       for (const name of ['folder', 'search', 'appearance']) {
         await tab.locator('[data-image="' + name + '"]').click();
         await checkImage(tab.locator('.tour-preview img'), name);

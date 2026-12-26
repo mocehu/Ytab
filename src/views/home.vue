@@ -287,6 +287,17 @@
           </span>
           <span class="footer-sep" aria-hidden="true"></span>
           <span>Y-Tab v2.1</span>
+          <template v-if="isWebBuild">
+            <span class="footer-sep" aria-hidden="true"></span>
+            <a
+              class="footer-product-link"
+              :href="productPageHref"
+              title="查看产品介绍并下载 Chrome 插件"
+            >
+              <DownloadOutlined aria-hidden="true" />
+              <span>产品页与下载</span>
+            </a>
+          </template>
         </div>
       </footer>
     </div>
@@ -444,6 +455,7 @@ import { Modal, message } from 'ant-design-vue';
 import { vDraggable } from 'vue-draggable-plus';
 import {
   CheckOutlined,
+  DownloadOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
   FolderAddOutlined,
@@ -510,6 +522,8 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(n
 const modifierLabel = isMac ? '⌘' : 'Ctrl';
 
 const brandIcon = import.meta.env.BASE_URL + 'icon.svg';
+const isWebBuild = import.meta.env.MODE !== 'extension';
+const productPageHref = import.meta.env.BASE_URL + 'landing.html#start';
 const displayTitle = computed(() => theme.title.trim());
 const displayFooter = computed(() => theme.footer.trim());
 
@@ -2714,6 +2728,37 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
+.footer-product-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 3px 10px;
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.08);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.footer-product-link :deep(.anticon) {
+  font-size: 13px;
+}
+
+.footer-product-link:hover {
+  border-color: rgba(var(--accent-rgb), 0.38);
+  color: color-mix(in srgb, var(--accent) 82%, #000);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+
+.footer-product-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .has-photo .footer-meta {
   color: var(--muted);
 }
@@ -2961,6 +3006,7 @@ onBeforeUnmount(() => {
   .icon-button,
   .desktop-main :deep(.manage-button),
   .hidden-chip,
+  .footer-product-link,
   .primary-button,
   .secondary-button,
   .quiet-button {

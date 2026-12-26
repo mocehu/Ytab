@@ -41,6 +41,7 @@ syncNavigation();
 
 const slides = [...document.querySelectorAll('.slide-options button')];
 const desktop = document.querySelector('.desktop');
+const workspaceAlt = desktop.alt;
 const compact = document.querySelector('.browser source');
 const slideStatus = document.querySelector('.slide-status');
 let current = 0;
@@ -55,7 +56,7 @@ function showSlide(index) {
   select(slides, button);
   compact.srcset = './landing/' + button.dataset.compact + '.webp';
   desktop.src = './landing/' + button.dataset.screen + '.webp';
-  desktop.alt = 'Y-Tab 桌面 · ' + button.getAttribute('aria-label');
+  desktop.alt = current === 0 ? workspaceAlt : 'Y-Tab 桌面 · ' + button.getAttribute('aria-label');
   slideStatus.textContent = desktop.alt + '，第 ' + (current + 1) + ' 张，共 ' + slides.length + ' 张';
 }
 
@@ -97,7 +98,9 @@ function enlarge(image) {
   dialog.showModal();
 }
 document.querySelector('.zoom').addEventListener('click', () => enlarge(desktop));
-document.querySelector('.tour-preview').addEventListener('click', () => enlarge(screenshot));
+document.querySelectorAll('.feature-shot, .tour-preview').forEach(button => {
+  button.addEventListener('click', () => enlarge(button.querySelector('img')));
+});
 dialog.addEventListener('click', event => {
   if (event.target === dialog) dialog.close();
 });

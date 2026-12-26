@@ -61,6 +61,7 @@ export function planBookmarkImport(entries, pages, groups, urls, sourceGroupId =
   const candidates = [];
   const hostCounts = new Map();
   let skipped = 0;
+  let aiCount = 0;
   for (const entry of entries) {
     const url = normalizeUrl(entry.url);
     if (!url || (sourceGroupId == null && seen.has(url))) {
@@ -70,6 +71,7 @@ export function planBookmarkImport(entries, pages, groups, urls, sourceGroupId =
     seen.add(url);
     const normalized = { ...entry, url };
     const topic = categorizeBrowserBookmark(normalized);
+    if (topic.viaAI) aiCount++;
     if (topic.host) hostCounts.set(topic.host, (hostCounts.get(topic.host) || 0) + 1);
     candidates.push({ entry: normalized, topic });
   }
@@ -138,5 +140,5 @@ export function planBookmarkImport(entries, pages, groups, urls, sourceGroupId =
   const desktops = [...destinations.values()]
     .map(({ id, name, topic, count, folders }) => ({ id, name, topic, count, folders: [...folders.values()] }))
     .sort((a, b) => Number(a.topic === '待整理') - Number(b.topic === '待整理') || b.count - a.count);
-  return { sourceGroupId, desktops, count: candidates.length, skipped };
+  return { sourceGroupId, desktops, count: candidates.length, skipped, aiCount };
 }

@@ -6,6 +6,61 @@ import { planBookmarkImport } from '../src/utils/bookmarkPlan.js';
 const entry = (url, name = '收藏', sourcePath = '书签栏') => ({ url, name, sourcePath });
 const repos = (n) => Array.from({ length: n }, (_, i) => entry(`https://github.com/test/repo-${i}`));
 
+test('本地 AI 补全陌生站点和内容平台的中英文标题，使用的标题不同于训练样本', () => {
+  for (const [name, desktop, folder] of [
+    ['从零搭建响应式布局', '开发', '前端开发'],
+    ['Cloud deployments and container monitoring', '开发', '部署与运维'],
+    ['品牌视觉案例精选', '设计', '灵感与作品'],
+    ['主题渐变调色盘', '设计', '字体与配色'],
+    ['语言模型推理加速', 'AI', '模型与平台'],
+    ['多轮对话提示词', 'AI', '对话助手'],
+    ['Cloud sync & backup', '办公', '云盘与文件'],
+    ['世界各地的航班预订', '生活', '出行与住宿'],
+    ['World news coverage', '资讯', '新闻媒体'],
+    ['信用卡自动还款', '金融', '银行与支付'],
+    ['Online exam preparation', '学习', '课程与考试'],
+    ['Music albums', '影音娱乐', '音乐与播客'],
+    ['Group chat threads', '社交', '论坛与聊天'],
+  ]) {
+    const prediction = categorizeBrowserBookmark(entry('https://example.test/article', name));
+    assert.deepEqual([prediction.desktop, prediction.folder, prediction.reason], [desktop, folder, '本地 AI'], name);
+  }
+  assert.equal(categorizeBrowserBookmark(entry('https://youtu.be/1', '响应式布局细节')).folder, '前端开发');
+  assert.equal(categorizeBrowserBookmark(entry('https://example.test/', '资料', '书签栏 / 项目进度看板')).folder, '日程与协作');
+});
+
+test('规则优先，弱证据与冲突不强猜，网址参数不参与本地模型推断', () => {
+  const title = '品牌视觉案例精选';
+  for (const [url, name, folder] of [
+    ['https://www.figma.com/', title, '设计工具'],
+    ['https://github.com/x/y', title, '代码托管'],
+    ['https://example.test/', 'Python ' + title, '后端与数据'],
+  ]) {
+    const result = categorizeBrowserBookmark(entry(url, name));
+    assert.equal(result.folder, folder);
+    assert.ok(!result.viaAI);
+  }
+  for (const name of ['收藏', '浏览器', 'https://example.test/cloud/sync?q=backup', 'stock photos prices', 'music playlists stock prices', '最新推荐']) {
+    const result = categorizeBrowserBookmark(entry('https://example.test/cloud/sync?q=backup', name));
+    assert.equal(result.desktop, '待整理', name);
+  }
+});
+
+test('AI 分类预览只统计新增建议，不重复计数或修改原始收藏', () => {
+  const rows = [
+    entry('https://a.test/', '云端同步与文件备份'), entry('https://a.test', '重复'),
+    entry('https://b.test/', '多轮对话提示词'), entry('https://figma.com/'), entry('https://c.test/'),
+  ];
+  const original = structuredClone(rows);
+  const plan = planBookmarkImport(rows, [], [], [rows[2]]);
+  assert.deepEqual([plan.count, plan.skipped, plan.aiCount], [3, 2, 1]);
+  const inferred = plan.desktops.find(page => page.name === '办公').folders[0];
+  assert.equal(inferred.name, '云盘与文件');
+  assert.equal(inferred.entries[0].reason, '本地 AI');
+  assert.equal(plan.desktops.at(-1).topic, '待整理');
+  assert.deepEqual(rows, original);
+});
+
 test('优先识别用途明确的子站，避免目录和父域遮盖', () => {
   for (const [host, desktop, folder] of [
     ['www.figma.com', '设计', '设计工具'],

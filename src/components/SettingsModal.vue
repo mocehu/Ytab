@@ -586,9 +586,9 @@
             <div class="browser-import-copy">
               <div class="browser-import-title">
                 <strong>从 Chrome 导入收藏夹</strong>
-                <span class="browser-import-badge">自动分类</span>
+                <span class="browser-import-badge">本地 AI 自动分类</span>
               </div>
-              <p v-if="browserBookmarksAvailable">按用途创建桌面，再按主题放入文件夹。每个文件夹最多自动放入 {{ FOLDER_LIMIT }} 条，已有网址会跳过。</p>
+              <p v-if="browserBookmarksAvailable">先按站点和关键词归类，再由本地 AI 根据标题和原目录补充建议。分类无需联网，确认后才导入。</p>
               <p v-else>请在 Y-Tab 的 Chrome 扩展中导入收藏夹。</p>
             </div>
             <button type="button" class="panel-action-button browser-import-button" :disabled="!browserBookmarksAvailable || browserImporting" @click="prepareBrowserImport">
@@ -600,7 +600,10 @@
             <div class="browser-import-preview-heading">
               <div>
                 <strong>新增 {{ browserImportPreview.count }} 条 · {{ browserImportPreview.desktops.length }} 个桌面</strong>
-                <span>跳过 {{ browserImportPreview.skipped }} 个重复网址，展开文件夹可核对书签</span>
+                <span>
+                  <template v-if="browserImportPreview.aiCount">其中 {{ browserImportPreview.aiCount }} 条由本地 AI 建议 · </template>
+                  跳过 {{ browserImportPreview.skipped }} 个重复网址 · 展开文件夹核对书签
+                </span>
               </div>
               <button type="button" class="browser-import-close" aria-label="取消导入预览" @click="browserImportPreview = null">×</button>
             </div>
@@ -723,7 +726,6 @@ import {
 } from '@ant-design/icons-vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import BookmarkPlanPreview from '@/components/BookmarkPlanPreview.vue';
-import { FOLDER_LIMIT } from '@/utils/bookmarkPlan';
 import useDataStore from '@/stores/modules/data';
 import useThemeStore, { UI_RADIUS_MAX, UI_RADIUS_MIN } from '@/stores/modules/theme';
 import useGridStore from '@/stores/modules/grid';
@@ -2781,9 +2783,9 @@ watch(
 .browser-import-badge {
   padding: 3px 7px;
   border-radius: 999px;
-  color: var(--accent);
+  color: var(--accent-ink, var(--text));
   background: color-mix(in srgb, var(--accent) 12%, transparent);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: .04em;
 }

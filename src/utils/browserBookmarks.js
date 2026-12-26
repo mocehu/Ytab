@@ -1,7 +1,9 @@
 import { normalizeUrl, suggestBookmarkName } from './link.js';
+import { predictBookmarkFolder } from './bookmarkClassifier.js';
 
 /**
- * Chrome 收藏夹读取与本地分类规则。
+ * Chrome 收藏夹读取与本地分类。优先使用明确的站点和标题规则，
+ * 未命中时让随包的文本分类器根据标题和原目录补充建议。
  *
  * 这里故意不调用远程模型或第三方服务。分类只使用网址、标题和原收藏夹路径，
  * 这样导入过程可以离线完成，也不会把用户的收藏夹内容发到网络上。
@@ -46,7 +48,9 @@ export const CATEGORY_RULES = [
 
 const broadTerms = new Set(['学习', '教程', '课程', '培训', '笔记', '设计', '视频', '社区', 'github', 'gitlab', 'gitee']);
 const domains = new Map();
+const desktopByFolder = new Map();
 const topics = CATEGORY_RULES.map(([desktop, folder, hosts, keywords]) => {
+  desktopByFolder.set(folder, desktop);
   for (const host of hosts.split(' ')) domains.set(host, { desktop, folder });
   const patterns = keywords.split(' ').map((term) => ({
     broad: broadTerms.has(term),
@@ -131,7 +135,7 @@ function matchTopic(title, leaf, parents) {
   return high >= 3 ? best : null;
 }
 
-/** 优先匹配最具体的子站。关键词只看标题和原路径，平分且无站点依据时留待核对。 */
+/** 优先匹配最具体的子站。模型只看标题和原目录，不从网址路径或参数猜测用途。 */
 export function categorizeBrowserBookmark(entry) {
   let host = '';
   try {
@@ -147,8 +151,15 @@ export function categorizeBrowserBookmark(entry) {
 
   const path = String(entry.sourcePath || '').split(' / ').map((part) => part.trim()).filter(Boolean);
   const leaf = path.pop() || '';
-  const title = String(entry.name || '').toLowerCase();
-  const topic = matchTopic(title, leaf, path.join(' '));
+  // 无标题的书签有时以完整 URL 或主机名作标题，避免把路径和参数当作正文。
+  const rawTitle = String(entry.name || '').trim().toLowerCase();
+  const title = rawTitle === host ? '' : rawTitle.replace(/https?:\/\/\S+/g, '');
+  let topic = matchTopic(title, leaf, path.join(' '));
+  if (!topic) {
+    const folder = predictBookmarkFolder(title, sourceFolder(entry));
+    const desktop = desktopByFolder.get(folder);
+    if (desktop) topic = { desktop, folder, reason: '本地 AI', viaAI: true };
+  }
   // 技术站点仍归开发桌面，能识别前后端、部署等主题时再细分文件夹。
   if (site?.desktop === '开发' && topic?.desktop !== '开发') return site;
   if (topic || site) return topic || site;
