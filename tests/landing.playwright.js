@@ -3,8 +3,13 @@ async page => {
   const url = new URL(page.url());
   const ctx = await page.context().browser().newContext({ reducedMotion: 'reduce', hasTouch: true });
   const errors = [];
-  const widths = [320, 375, 390, 480, 500, 501, 600, 601, 768, 800, 801, 900, 1024, 1280, 1366, 1440, 1920];
-  const heights = { 320: 640, 375: 667, 1280: 720, 1366: 768, 1440: 900, 1920: 1080 };
+  const viewports = [
+    [320, 480], [320, 568], [320, 640], [360, 640], [375, 667], [390, 844],
+    [480, 844], [500, 844], [501, 844], [568, 320], [600, 740], [600, 741], [600, 844],
+    [601, 844], [667, 375], [768, 844], [800, 844], [801, 844], [844, 390], [900, 844],
+    [1024, 559], [1024, 560], [1024, 600], [1024, 844], [1101, 1024],
+    [1280, 720], [1366, 768], [1440, 900], [1920, 1080],
+  ];
   const check = (pass, message) => { if (!pass) throw new Error(message); };
   try {
     const tab = await ctx.newPage();
@@ -23,9 +28,10 @@ async page => {
       const src = await img.evaluate(el => el.currentSrc);
       check(src === new URL('./landing/' + name + '.webp', url).href, src);
     };
-    for (const width of widths) {
-      await tab.setViewportSize({ width, height: heights[width] || 844 });
+    for (const [width, height] of viewports) {
+      await tab.setViewportSize({ width, height });
       await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await checkImage(screen, width <= 600 ? 'compact' : 'workspace');
       const issues = await tab.evaluate(() => {
         const problems = [];
         if (document.documentElement.scrollWidth > innerWidth) problems.push('页面横向溢出');
@@ -35,13 +41,31 @@ async page => {
           if (box.left < -1 || box.right > innerWidth + 1) problems.push(el.outerHTML.slice(0, 80));
         }
         const box = selector => document.querySelector(selector).getBoundingClientRect();
-        if (box('.desktop').bottom > innerHeight) problems.push('首屏 Dock 被裁掉');
+        if ([...document.querySelectorAll('h1, h1 span')].some(el => getComputedStyle(el).opacity === '0')) {
+          problems.push('减少动态效果时标题不可见');
+        }
+        const image = document.querySelector('.desktop');
+        const preview = image.getBoundingClientRect();
+        if (preview.bottom > innerHeight) problems.push('首屏 Dock 被裁掉');
+        if (!preview.width || Math.abs(preview.height - preview.width * image.naturalHeight / image.naturalWidth) > 2) {
+          problems.push('首屏预览缺失或比例异常');
+        }
+        const centerY = rect => rect.top + rect.height / 2;
+        const reference = box(innerWidth <= 800 || innerHeight < 560 ? '.slide-options button' : '.browser');
+        for (const arrow of [box('.previous'), box('.next')]) {
+          if (Math.abs(centerY(arrow) - centerY(reference)) > 1) problems.push('轮播箭头未对齐');
+        }
+        const command = box('.showcase-command');
+        const overlaps = (a, b) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+        if (overlaps(command, box('.float-right')) || overlaps(command, box('.next'))) problems.push('预览卡片重叠');
+        if (overlaps(box('.hero-actions'), box('.browser'))) problems.push('按钮和预览重叠');
+        if (overlaps(box('.tab-title'), box('.zoom'))) problems.push('放大按钮遮挡预览标题');
+        if (box('.float-left').left < 0) problems.push('预览卡片超出左边界');
         if (box('.button.primary').height > 66 || box('.button.secondary').height > 66) problems.push('按钮换行');
         if (box('.tour-options [aria-pressed=true] small').bottom > box('.tour-preview').top && innerWidth <= 800) problems.push('介绍和截图重叠');
         return problems;
       });
-      check(!issues.length, width + 'px ' + issues.join(', '));
-      await checkImage(screen, width <= 600 ? 'compact' : 'workspace');
+      check(!issues.length, width + '×' + height + ' ' + issues.join(', '));
       await checkImage(shots.first().locator('img'), width <= 500 ? 'compact-classify' : 'classify');
     }
     for (const width of [1440, 390]) {
@@ -124,7 +148,7 @@ async page => {
       await download();
     }
     check(!errors.length, errors.join(', '));
-    return { widths, serviceWorker: Boolean(sw), errors };
+    return { viewports, serviceWorker: Boolean(sw), errors };
   } finally {
     await ctx.close();
   }

@@ -151,6 +151,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   function locationFor(bookmark) {
+    if (bookmark.libraryOnly) return '书签库 / ' + (bookmark.category || '待整理');
     const folder = data.groupById.get(Number(bookmark.group_id));
     return [pageFor(bookmark).name, folder?.name].filter(Boolean).join(' / ');
   }

@@ -5,25 +5,37 @@
       'has-photo': Boolean(theme.backgroundImage),
       'settings-open': settingsOpen,
       'hide-labels': !theme.showLabels && !desktop.editMode,
-      'has-dock': dock.enabled,
-      'has-dock-bottom': dock.enabled && dock.position === 'bottom',
-      'has-dock-left': dock.enabled && dock.position === 'left',
-      'has-dock-right': dock.enabled && dock.position === 'right',
+      'is-minimal': minimal,
+      'has-dock': !minimal && dock.enabled,
+      'has-dock-bottom': !minimal && dock.enabled && dock.position === 'bottom',
+      'has-dock-left': !minimal && dock.enabled && dock.position === 'left',
+      'has-dock-right': !minimal && dock.enabled && dock.position === 'right',
     }"
     @contextmenu="openDesktopContextMenu"
   >
-    <div v-if="theme.backgroundImage" :key="theme.wallpaperKey" class="wallpaper-layer" aria-hidden="true">
-      <img class="wallpaper-image" :src="theme.backgroundImage" alt="" draggable="false" />
+    <div v-if="theme.backgroundImage" class="wallpaper-layer" aria-hidden="true">
+      <img class="wallpaper-image" :src="theme.backgroundImage" alt="" draggable="false" fetchpriority="high" referrerpolicy="no-referrer" />
     </div>
 
     <div class="page-shell">
       <header class="topbar">
         <div class="brand">
-          <img class="brand-mark" :src="brandIcon" alt="" />
-          <h1 v-if="displayTitle" class="brand-name glass-copy" :title="displayTitle">{{ displayTitle }}</h1>
+          <img class="brand-mark" :src="brandLogo" alt="Y-Tab" draggable="false" />
         </div>
 
         <nav class="top-actions" aria-label="起始页操作">
+          <button type="button" class="icon-button minimal-toggle" :aria-pressed="minimal"
+            :aria-label="minimal ? '退出极简模式' : '开启极简模式'" :title="minimal ? '退出极简模式' : '开启极简模式'"
+            :disabled="Boolean(desktop.dragItemId) || groupBusy" @click="toggleMinimal">
+            <CompressOutlined v-if="minimal" /><ExpandOutlined v-else />
+          </button>
+          <template v-if="!minimal">
+          <button type="button" class="icon-button library-button"
+            :aria-label="'书签库，待整理 ' + data.inboxCount + ' 条'" :title="'书签库 · 待整理 ' + data.inboxCount + ' 条'"
+            @click="libraryOpen = true">
+            <BookOutlined />
+            <span v-if="data.inboxCount" aria-hidden="true">{{ data.inboxCount > 99 ? '99+' : data.inboxCount }}</span>
+          </button>
           <button
             type="button"
             class="icon-button"
@@ -38,7 +50,7 @@
             class="icon-button"
             title="设置"
             aria-label="打开设置"
-            @click="settingsOpen = true"
+            @click="openSettings()"
           >
             <SettingOutlined />
           </button>
@@ -51,6 +63,7 @@
           >
             <ThemeIcon :name="theme.isDark ? 'sun' : 'moon'" />
           </button>
+          </template>
         </nav>
       </header>
 
@@ -60,7 +73,7 @@
       <!-- 与页脚共用吸顶容器，避免多行页脚在滚到底时把搜索框向上推。 -->
       <WebSearch class="hero-search" />
 
-      <main class="desktop-main">
+      <main v-if="!minimal" class="desktop-main">
         <BrowserTopSites />
 
         <section class="widget-section" aria-label="桌面">
@@ -194,18 +207,33 @@
                 <span class="empty-tile et-3"></span>
                 <span class="empty-glyph"><FolderAddOutlined /></span>
               </div>
-              <h2 id="empty-desktop-title">{{ desktop.hiddenGroups.length ? '文件夹已隐藏' : '添加第一个书签' }}</h2>
+              <h2 id="empty-desktop-title">{{ desktop.hiddenGroups.length ? '文件夹已隐藏' : libraryCount ? '从书签库添加到桌面' : '添加第一个书签' }}</h2>
               <p class="empty-copy">
                 {{
                   desktop.hiddenGroups.length
                     ? '从下方恢复文件夹，或添加新的书签。'
-                    : '把常用网站放在桌面，或用文件夹分类。'
+                    : libraryCount ? '有 ' + libraryCount + ' 条书签仅保存在库中。勾选后可加入当前桌面。' : '把常用网站放在桌面，或用文件夹分类。'
                 }}
               </p>
               <div class="empty-actions">
-                <button type="button" class="primary-button" @click="openAddBookmark">
+                <button v-if="libraryCount" type="button" class="primary-button" @click="libraryOpen = true">
+                  <BookOutlined /> 打开书签库
+                </button>
+                <button type="button" :class="libraryCount ? 'secondary-button' : 'primary-button'" @click="openAddBookmark">
                   <PlusOutlined />
                   <span>添加书签</span>
+                </button>
+                <button
+                  v-if="browserBookmarksAvailable"
+                  type="button"
+                  class="secondary-button import-empty-button"
+                  @click="openSettings('data', true)"
+                >
+                  <DownloadOutlined />
+                  <span>导入浏览器收藏夹</span>
+                </button>
+                <button type="button" class="secondary-button" @click="openSettings('data')">
+                  <DownloadOutlined /> {{ browserBookmarksAvailable ? '从备份恢复' : '导入收藏或恢复备份' }}
                 </button>
                 <a-popover
                   v-model:open="newFolderOpen"
@@ -275,11 +303,22 @@
       </main>
 
       <footer
+        v-if="!minimal || (theme.wallpaperMode === 'random' && theme.backgroundImage && theme.wallpaper?.license)"
         class="page-footer"
         :style="{ '--dock-size': `${dockBarRef?.effectiveBaseSize ?? dock.iconSize}px` }"
       >
-        <p v-if="displayFooter" class="footer-copy glass-copy">{{ displayFooter }}</p>
-        <div class="footer-meta">
+        <p v-if="!minimal && displayFooter" class="footer-copy glass-copy">{{ displayFooter }}</p>
+        <div v-if="theme.wallpaperMode === 'random' && theme.backgroundImage && theme.wallpaper?.license" class="photo-credit">
+          <a :href="theme.wallpaper.creditUrl" target="_blank" rel="noopener noreferrer">
+            {{ theme.wallpaper.name }} · {{ theme.wallpaper.credit }}
+          </a>
+          <span aria-hidden="true"> · </span>
+          <a v-if="licenseLinks[theme.wallpaper.license]" :href="licenseLinks[theme.wallpaper.license]" target="_blank" rel="noopener noreferrer">
+            {{ theme.wallpaper.license }}
+          </a>
+          <span v-else>{{ theme.wallpaper.license }}</span>
+        </div>
+        <div v-if="!minimal" class="footer-meta">
           <span class="footer-shortcut">
             <kbd class="kbd">{{ modifierLabel }}</kbd>
             <kbd class="kbd">K</kbd>
@@ -292,6 +331,7 @@
             <a
               class="footer-product-link"
               :href="productPageHref"
+              rel="noopener noreferrer"
               title="查看产品介绍并下载 Chrome 插件"
             >
               <DownloadOutlined aria-hidden="true" />
@@ -343,6 +383,9 @@
       </div>
     </Transition>
 
+    <BookmarkLibrary v-if="libraryOpen" @close="libraryOpen = false"
+      @edit="item => { libraryOpen = false; handleSearchEdit(item) }"
+      @import="libraryOpen = false; openSettings('data')" />
     <SearchUrl v-model:open="searchOpen" @edit="handleSearchEdit" />
     <FolderModal
       v-model:open="folderOpen"
@@ -395,15 +438,20 @@
       </form>
     </a-modal>
     <FolderOrganizer v-if="organizeGroupId" :group-id="organizeGroupId" @close="organizeGroupId = null" />
-    <SettingsModal v-model:open="settingsOpen" />
+    <SettingsModal
+      v-model:open="settingsOpen"
+      :initial-tab="settingsInitialTab"
+      :auto-prepare-import="settingsAutoPrepareImport"
+    />
     <DockBar
+      v-if="!minimal"
       ref="dockBarRef"
       :settings-open="settingsOpen"
       :external-drag-over="dockExternalOver"
       :external-drop-index="dockExternalIndex"
       @open-folder="handleOpenFolder"
       @edit="handleFolderEdit"
-      @open-settings="settingsOpen = true"
+      @open-settings="openSettings('layout')"
     />
     <Teleport to="body">
       <div
@@ -451,9 +499,13 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { licenseLinks } from '@/utils/wallpaperCollections';
 import { Modal, message } from 'ant-design-vue';
 import { vDraggable } from 'vue-draggable-plus';
 import {
+  BookOutlined,
+  CompressOutlined,
+  ExpandOutlined,
   CheckOutlined,
   DownloadOutlined,
   EyeInvisibleOutlined,
@@ -465,7 +517,8 @@ import {
   SettingOutlined,
   SyncOutlined,
   ThunderboltOutlined,
-} from '@ant-design/icons-vue';
+} from '@/utils/kubaiIcons';
+import BookmarkLibrary from '@/components/BookmarkLibrary.vue';
 import BookmarkEditor from '@/components/BookmarkEditor.vue';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import BookmarkTile from '@/components/BookmarkTile.vue';
@@ -486,6 +539,7 @@ import useDesktopStore from '@/stores/modules/desktop';
 import useGridStore from '@/stores/modules/grid';
 import useThemeStore from '@/stores/modules/theme';
 import useDockStore from '@/stores/modules/dock';
+import { isChromeBookmarksAvailable } from '@/utils/browserBookmarks';
 
 const data = useDataStore();
 const desktop = useDesktopStore();
@@ -493,8 +547,23 @@ const grid = useGridStore();
 const theme = useThemeStore();
 const dock = useDockStore();
 
+const minimal = computed(() => data.getSetting('minimal_mode', false) === true);
+async function toggleMinimal() {
+  try {
+    await desktop.flush();
+    await data.setSetting('minimal_mode', !minimal.value, '极简模式');
+    desktop.setEditMode(false);
+    closeDesktopContextMenu();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  } catch { message.error('无法保存极简模式，请重试'); }
+}
+
 const searchOpen = ref(false);
+const libraryOpen = ref(false);
+const libraryCount = computed(() => data.urls.filter(item => item.libraryOnly).length);
 const settingsOpen = ref(false);
+const settingsInitialTab = ref('appearance');
+const settingsAutoPrepareImport = ref(false);
 const dockBarRef = ref(null);
 const dockExternalOver = ref(false);
 const dockExternalIndex = ref(0);
@@ -521,10 +590,11 @@ const desktopMenuRef = ref(null);
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 const modifierLabel = isMac ? '⌘' : 'Ctrl';
 
-const brandIcon = import.meta.env.BASE_URL + 'icon.svg';
-const isWebBuild = import.meta.env.MODE !== 'extension';
+const isExtensionBuild = ['extension', 'extension-history'].includes(import.meta.env.MODE);
+const isWebBuild = !isExtensionBuild;
 const productPageHref = import.meta.env.BASE_URL + 'landing.html#start';
-const displayTitle = computed(() => theme.title.trim());
+const brandLogo = import.meta.env.BASE_URL + 'ytab_logo.png';
+const browserBookmarksAvailable = computed(() => isChromeBookmarksAvailable());
 const displayFooter = computed(() => theme.footer.trim());
 
 const headingCaption = computed(
@@ -563,6 +633,12 @@ function openEditor(bookmark = null, groupId = null) {
   editorTargetGroupId.value =
     groupId !== null && data.groupById.has(Number(groupId)) ? Number(groupId) : null;
   editorOpen.value = true;
+}
+
+function openSettings(tab = 'appearance', autoPrepareImport = false) {
+  settingsInitialTab.value = tab;
+  settingsAutoPrepareImport.value = autoPrepareImport;
+  settingsOpen.value = true;
 }
 
 function openAddBookmark(event) {
@@ -1427,6 +1503,7 @@ function closeDesktopContextMenu() {
 }
 
 function openDesktopContextMenu(event) {
+  if (minimal.value) return;
   const target = event.target;
   if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], .ant-modal-root')) return;
   event.preventDefault();
@@ -1472,11 +1549,11 @@ async function handleDesktopMenuAction(action) {
   } else if (action === 'edit') {
     handleToggleEdit();
   } else if (action === 'appearance') {
-    settingsOpen.value = true;
+    openSettings();
   } else if (action === 'wallpaper') {
     const chosen = await theme.randomizeWallpaper();
-    if (chosen) message.success(`已换上远程摄影壁纸：${chosen.name}`);
-    else message.error(theme.wallpaperError || '获取壁纸失败，请稍后重试');
+    if (chosen) message.success(`已换上「${chosen.name}」`);
+    else if (theme.wallpaperError) message.error(theme.wallpaperError);
   } else if (action === 'reset') {
     Modal.confirm({
       title: '恢复当前桌面的默认布局？',
@@ -1496,12 +1573,23 @@ function onGlobalKeydown(event) {
   const modifier = event.ctrlKey || event.metaKey;
   if (!modifier || event.altKey || event.key.toLowerCase() !== 'k') return;
   // 有弹窗时不叠加新的弹窗；搜索已打开时也不重复触发。
-  if (searchOpen.value || settingsOpen.value || folderOpen.value || editorOpen.value || document.querySelector('.ant-modal-wrap:not([style*="display: none"])')) return;
+  if (libraryOpen.value || searchOpen.value || settingsOpen.value || folderOpen.value || editorOpen.value || document.querySelector('.ant-modal-wrap:not([style*="display: none"])')) return;
   event.preventDefault();
   searchOpen.value = true;
 }
 
+let libraryChannel;
+async function refreshCapture() {
+  if (editorOpen.value || desktop.dragItemId) return;
+  await Promise.all([desktop.flush(), dock.flush()]);
+  await data.load();
+  await desktop.init(true);
+}
 onMounted(() => {
+  if (window.BroadcastChannel) {
+    libraryChannel = new BroadcastChannel('ytab-library');
+    libraryChannel.onmessage = () => refreshCapture().catch(() => message.warning('新收藏已保存，请刷新查看'));
+  }
   window.addEventListener('keydown', onGlobalKeydown);
   document.addEventListener('pointerdown', onDocumentPointerDown, true);
   document.addEventListener('keydown', onDocumentKeydown);
@@ -1509,6 +1597,7 @@ onMounted(() => {
   window.addEventListener('scroll', onDesktopMenuViewportChange, true);
 });
 onBeforeUnmount(() => {
+  libraryChannel?.close();
   isUnmounted = true;
   removeDragListeners();
   removeGroupDragListeners();
@@ -1572,7 +1661,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   pointer-events: none;
   background: var(--photo-scrim);
-  animation: wallpaper-reveal 0.4s ease both;
 }
 
 .wallpaper-layer::after {
@@ -1594,11 +1682,6 @@ onBeforeUnmount(() => {
   object-position: center;
   user-select: none;
   -webkit-user-drag: none;
-}
-
-@keyframes wallpaper-reveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 .home-page.settings-open {
@@ -1668,7 +1751,7 @@ onBeforeUnmount(() => {
   z-index: 80;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 16px;
   min-height: var(--topbar-height);
   margin-top: var(--topbar-offset);
@@ -1676,59 +1759,25 @@ onBeforeUnmount(() => {
 }
 
 .brand {
-  position: relative;
+  position: absolute;
+  left: 0;
   display: flex;
   align-items: center;
-  min-width: 0;
-  gap: 10px;
-}
-
-/* 书签滚到标题背后时仍保持标题可读。 */
-.home-page:not(.has-photo) .brand:has(.brand-name)::before {
-  content: '';
-  position: absolute;
-  inset: -5px -12px -5px -5px;
-  z-index: -1;
-  border-radius: var(--radius-panel);
-  background: var(--panel-glass);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-@supports (animation-timeline: scroll()) {
-  .home-page:not(.has-photo) .brand:has(.brand-name)::before {
-    opacity: 0;
-    animation: title-backing linear both;
-    animation-timeline: scroll(root block);
-    animation-range: 0px 48px;
-  }
-}
-
-@keyframes title-backing {
-  to { opacity: 1; }
+  justify-content: center;
+  width: 42px;
+  height: 42px;
 }
 
 .brand-mark {
-  flex: none;
+  display: block;
   width: 36px;
   height: 36px;
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 10%));
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
-.brand-name {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--text);
-  font-size: clamp(1.125rem, 1rem + 0.35vw, 1.3125rem);
-  font-weight: 650;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.has-photo :is(.brand:has(.brand-name), .page-footer) {
+.has-photo .page-footer {
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   background: var(--panel-glass);
@@ -1736,10 +1785,6 @@ onBeforeUnmount(() => {
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   corner-shape: var(--ui-corner-shape);
-}
-
-.has-photo .brand:has(.brand-name) {
-  padding: 4px 14px 4px 4px;
 }
 
 /* Interface chrome uses its own adaptive glass backing; wallpaper text effects stay on the hero. */
@@ -1750,6 +1795,9 @@ onBeforeUnmount(() => {
 }
 
 .top-actions {
+  position: absolute;
+  top: 50%;
+  right: 0;
   pointer-events: auto;
   flex: none;
   display: flex;
@@ -1762,6 +1810,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-sm);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
+  transform: translateY(-50%);
 }
 
 .icon-button {
@@ -1777,6 +1826,13 @@ onBeforeUnmount(() => {
   font-size: 17px;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.library-button { position: relative; }
+.library-button > span:not(.anticon) {
+  position: absolute; top: -5px; right: -2px; padding-inline: 4px;
+  min-width: 17px; border-radius: 999px; font: 600 11px/17px system-ui;
+  color: white; background: #075cbd; font-variant-numeric: tabular-nums;
 }
 
 .icon-button:hover {
@@ -1817,12 +1873,8 @@ onBeforeUnmount(() => {
   scroll-margin-top: calc(var(--search-sticky-top) + 68px);
 }
 
-/* 按扣除侧边 Dock 和页面留白后的宽度判断，给两侧控件各预留 160px。 */
-@container desktop-shell (min-width: 940px) {
-  .brand {
-    max-width: calc((100% - 620px) / 2 - 24px);
-  }
-
+/* 宽屏时让搜索框和桌面内容贴近顶栏。 */
+@container desktop-shell (min-width: 1030px) {
   .hero-search,
   .desktop-main {
     --search-sticky-top: calc(var(--topbar-offset) - 4px);
@@ -2716,6 +2768,18 @@ onBeforeUnmount(() => {
   letter-spacing: 0.01em;
 }
 
+.photo-credit {
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.photo-credit a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
 .footer-meta {
   display: flex;
   align-items: center;
@@ -2915,15 +2979,6 @@ onBeforeUnmount(() => {
     gap: 8px;
   }
 
-  .brand {
-    gap: 8px;
-  }
-
-  .brand-mark {
-    width: 32px;
-    height: 32px;
-  }
-
   .icon-button {
     width: 44px;
     height: 44px;
@@ -2999,10 +3054,6 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wallpaper-layer {
-    animation: none;
-  }
-
   .icon-button,
   .desktop-main :deep(.manage-button),
   .hidden-chip,
@@ -3157,5 +3208,20 @@ onBeforeUnmount(() => {
   cursor: default;
   filter: none;
   opacity: 0.48;
+}
+
+.home-page.is-minimal .page-shell { min-height: 100dvh; }
+.home-page.is-minimal .topbar { justify-content: flex-end; }
+.home-page.is-minimal .hero { margin-block: auto 24px; padding-top: 0; }
+.home-page.is-minimal .hero-search {
+  position: relative;
+  top: auto;
+  margin-bottom: auto;
+  padding-bottom: clamp(36px, 16vh, 170px);
+}
+.home-page.is-minimal .page-footer { margin: 20px auto; }
+@media (max-width: 520px) {
+  .topbar { gap: 6px; }
+  .minimal-toggle { width: 36px; }
 }
 </style>

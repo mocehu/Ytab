@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>收藏到 Y-Tab</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+      body { width: 300px; margin: 0; padding: 18px; color: #172033; background: #f7f9fd; }
+      @media (prefers-color-scheme: dark) { body { color: #edf2ff; background: #182033; } }
+      h1 { margin: 0 0 7px; font-size: 17px; }
+      .capture-brand { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+      .capture-brand h1 { margin: 0; }
+      .capture-brand img { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; }
+      p { margin: 0; color: #6b7280; font-size: 12px; line-height: 1.55; }
+      label { display: grid; gap: 5px; margin: 12px 0; font-size: 13px; }
+      input, select { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; padding: 0 9px; border: 1px solid #8791a3; border-radius: 9px; font: inherit; }
+      #page { overflow-wrap: anywhere; }
+      #open { color: inherit; background: transparent; font-size: 13px; }
+      button { width: 100%; min-height: 36px; border: 0; border-radius: 9px; color: white; background: #2563eb; font: inherit; font-weight: 650; cursor: pointer; }
+      button:disabled { opacity: .6; cursor: wait; }
+      #status { min-height: 18px; margin-top: 10px; color: #2563eb; }
+      .error { color: #b42323 !important; }
+      @media (prefers-color-scheme: dark) {
+        p { color: #c7d0df; }
+        #status { color: #a8ceff; }
+        .error { color: #ffb6b6 !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="capture-brand"><img src="ytab_logo.png" alt="" /><h1>收藏当前页面</h1></div>
+    <p id="page">正在读取当前页面…</p>
+    <form id="bookmark">
+      <label>标题<input id="title" maxlength="120" required /></label>
+      <label>网址<input id="url" type="url" required /></label>
+      <label>保存位置<select id="target"></select></label>
+      <button id="save" type="submit" disabled>保存到 Y-Tab</button>
+    </form>
+    <p id="status" role="status"></p>
+    <button id="open" type="button">打开 Y-Tab</button>
+    <script src="capture.js"></script>
+  </body>
+</html>

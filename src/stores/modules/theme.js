@@ -3,7 +3,7 @@ import { sampleWallpaper } from '@/utils/wallpaperAccent';
 import { defineStore } from 'pinia';
 import { theme as antdTheme } from 'ant-design-vue';
 import useDataStore from '@/stores/modules/data';
-import { fetchRandomWallpaper, parseWallpaper, wallpaperToSetting } from '@/utils/wallpapers';
+import { fetchRandomWallpaper, matchesWallpaperSource, normalizeWallpaperSource, parseWallpaper, wallpaperToSetting } from '@/utils/wallpapers';
 import {
   cacheWallpaper,
   clearWallpaperCache,
@@ -82,6 +82,7 @@ export const useThemeStore = defineStore('theme', () => {
   const footer = ref(DEFAULT_FOOTER);
   const localWallpaper = ref('');
   const wallpaperMode = ref('solid');
+  const wallpaperSource = ref('auto');
   const wallpaperId = ref('');
   const wallpaper = ref(null);
   const wallpaperSrc = ref('');
@@ -129,17 +130,9 @@ export const useThemeStore = defineStore('theme', () => {
   watch(accent, applyDocument);
 
   const wallpaperName = computed(() => {
-    if (wallpaperMode.value === 'random') return wallpaper.value?.name || '正在获取摄影壁纸';
+    if (wallpaperMode.value === 'random') return wallpaperSrc.value ? wallpaper.value?.name : wallpaperLoading.value ? '正在获取…' : '暂无壁纸';
     if (wallpaperMode.value === 'local') return localWallpaper.value ? '本地图片' : '尚未选择图片';
     return '纯色背景';
-  });
-
-  const wallpaperKey = computed(() => {
-    if (wallpaperMode.value === 'random') return `remote:${wallpaperId.value}`;
-    if (wallpaperMode.value === 'local') {
-      return `local:${localWallpaper.value.length}:${localWallpaper.value.slice(-28)}`;
-    }
-    return 'solid';
   });
 
   const antTheme = computed(() => ({
@@ -243,29 +236,19 @@ export const useThemeStore = defineStore('theme', () => {
         ? 'local'
         : 'solid';
     autoRandomWallpaper.value = String(data.getSetting('wallpaper_auto_random', '1')) !== '0';
+    wallpaperSource.value = normalizeWallpaperSource(data.getSetting('wallpaper_source', 'auto'));
     const savedWallpaper = parseWallpaper(data.getSetting('wallpaper_current', ''));
     wallpaper.value = savedWallpaper;
     wallpaperId.value = savedWallpaper?.id || '';
     wallpaperError.value = '';
-    wallpaperRequest += 1;
-    wallpaperLoading.value = false;
-    setWallpaperSource('');
-    if (savedWallpaper) {
-      const expectedId = savedWallpaper.id;
-      void getCachedWallpaperUrl(savedWallpaper).then((cached) => {
-        if (wallpaper.value?.id === expectedId && !wallpaperLoading.value) {
-          // 先查本地副本再给 <img> 设地址：命中缓存时不建远程图片请求，只有未命中才回退 HTTPS。
-          setWallpaperSource(cached || savedWallpaper.url);
-        }
-      }).catch(() => {
-        if (wallpaper.value?.id === expectedId && !wallpaperLoading.value) setWallpaperSource(savedWallpaper.url);
-      });
-    }
+    cancelWallpaperRefresh();
+    setWallpaperUrl('');
     if (wallpaperMode.value === 'random') {
-      // 开启“每天自动换”时，同一天复用每日缓存；跨过本地零点后才向图库取新图。
-      if (!savedWallpaper || (rotateRandom && autoRandomWallpaper.value)) {
-        void refreshWallpaper({ switchMode: false, daily: rotateRandom });
-      }
+      void refreshWallpaper({
+        switchMode: false,
+        restore: savedWallpaper,
+        daily: !matchesWallpaperSource(savedWallpaper, wallpaperSource.value) || (rotateRandom && autoRandomWallpaper.value),
+      });
     }
     radius.value = clampNumber(
       data.getSetting('ui_radius', DEFAULT_RADIUS),
@@ -302,9 +285,8 @@ export const useThemeStore = defineStore('theme', () => {
   /** 导入备份或清空数据后，丢弃旧壁纸的每日选择与副本，再从最新 settings 同步主题。 */
   async function reloadFromData() {
     cancelPending();
-    wallpaperRequest += 1;
-    wallpaperLoading.value = false;
-    setWallpaperSource('');
+    cancelWallpaperRefresh();
+    setWallpaperUrl('');
     await clearWallpaperCache();
     ensureMediaQuery();
     readFromSettings(false);
@@ -388,9 +370,9 @@ export const useThemeStore = defineStore('theme', () => {
     scheduleSetting('footer', footer.value, '页脚文字');
   }
 
-  let wallpaperRequest = 0;
+  let wallpaperController = null;
 
-  function setWallpaperSource(url) {
+  function setWallpaperUrl(url) {
     const next = url || '';
     const previous = wallpaperSrc.value;
     if (previous === next) return;
@@ -398,114 +380,215 @@ export const useThemeStore = defineStore('theme', () => {
     releaseWallpaperUrl(previous);
   }
 
-  function preloadWallpaper(url, timeout = 16000) {
+  function preloadWallpaper(url, signal, timeout = 16000) {
+    signal.throwIfAborted();
     return new Promise((resolve, reject) => {
       const image = new Image();
-      const timer = setTimeout(() => reject(new Error('壁纸图片加载超时')), timeout);
-      image.onload = () => {
+      function finish(error) {
         clearTimeout(timer);
-        resolve();
-      };
-      image.onerror = () => {
-        clearTimeout(timer);
-        reject(new Error('壁纸图片加载失败'));
-      };
+        signal.removeEventListener('abort', abort);
+        image.onload = image.onerror = null;
+        if (error) {
+          image.removeAttribute('src');
+          reject(error);
+        } else {
+          resolve(url);
+        }
+      }
+      const abort = () => finish(signal.reason);
+      const timer = setTimeout(() => finish(new Error('壁纸图片加载超时')), timeout);
+      signal.addEventListener('abort', abort, { once: true });
+      image.onload = () => finish();
+      image.onerror = () => finish(new Error('壁纸图片加载失败'));
       image.referrerPolicy = 'no-referrer';
       image.src = url;
     });
   }
 
-  /**
-   * 优先使用本地副本；没有副本时下载到本地缓存。
-   * 跨域下载受限或本地存储不可用时，仍可像以前一样直接加载远程 HTTPS 图片。
-   */
-  async function prepareWallpaper(next) {
-    const cached = await getCachedWallpaperUrl(next).catch(() => '');
-    if (cached) {
-      try {
-        await preloadWallpaper(cached, 6000);
-        return cached;
-      } catch {
-        await removeCachedWallpaper(next.id);
-      }
-    }
-    let localUrl = '';
-    try {
-      localUrl = await cacheWallpaper(next);
-      await preloadWallpaper(localUrl, 6000);
-      return localUrl;
-    } catch {
-      if (localUrl) await removeCachedWallpaper(next.id);
-    }
-    await preloadWallpaper(next.url);
-    return next.url;
+  function releaseUnused(url) {
+    if (url !== wallpaperSrc.value) releaseWallpaperUrl(url);
   }
 
-  /**
-   * 从远程摄影接口获取壁纸并显示。daily=true 时同一天直接复用每日选择；
-   * 手动“换一张”始终绕过每日选择，重新向图库请求。
-   */
-  async function refreshWallpaper({ switchMode = true, daily = false } = {}) {
+  async function loadCachedWallpaper(next, signal) {
+    if (next.id.startsWith('builtin:')) return preloadWallpaper(next.url, signal);
+    const cached = await getCachedWallpaperUrl(next);
+    if (!cached) return '';
+    try {
+      return await preloadWallpaper(cached, signal, 6000);
+    } catch {
+      releaseUnused(cached);
+      signal.throwIfAborted();
+      await removeCachedWallpaper(next.id);
+      return '';
+    }
+  }
+
+  async function loadWallpaper(next, signal, direct = false) {
+    const cached = await loadCachedWallpaper(next, signal);
+    if (cached) return cached;
+    signal.throwIfAborted();
+    // 只允许 <img> 直接显示的来源，当天不再逐页重试跨域下载。
+    if (!direct) {
+      let localUrl = '';
+      try {
+        localUrl = await cacheWallpaper(next, signal);
+        return await preloadWallpaper(localUrl, signal, 6000);
+      } catch {
+        releaseUnused(localUrl);
+        signal.throwIfAborted();
+        if (localUrl) await removeCachedWallpaper(next.id);
+      }
+    }
+    return preloadWallpaper(next.url, signal);
+  }
+
+  function cancelWallpaperRefresh() {
+    wallpaperController?.abort();
+    wallpaperController = null;
+    wallpaperLoading.value = false;
+    wallpaperError.value = '';
+  }
+
+  // 先显示上次的本地副本，然后才等待同一来源的其他标签页。
+  async function refreshWallpaper({ switchMode = true, daily = false, restore = null } = {}) {
     if (wallpaperLoading.value) return null;
-    const request = (wallpaperRequest += 1);
+    wallpaperController = new AbortController();
+    const { signal } = wallpaperController;
+    const source = wallpaperSource.value;
+    const expected = {
+      wallpaper_source: data.getSetting('wallpaper_source'),
+      wallpaper_mode: data.getSetting('wallpaper_mode'),
+      wallpaper_current: data.getSetting('wallpaper_current'),
+    };
     wallpaperLoading.value = true;
     wallpaperError.value = '';
+
+    async function update() {
+      signal.throwIfAborted();
+      const day = wallpaperDay();
+      const today = daily || restore ? await readDailyWallpaper(day, source) : null;
+      signal.throwIfAborted();
+      let next = daily ? today?.wallpaper : restore;
+      let src;
+      const load = photo => loadWallpaper(photo, signal);
+      if (next) {
+        if (next.id === wallpaperId.value && next.url === wallpaper.value?.url && wallpaperSrc.value) return next;
+        try {
+          src = await loadWallpaper(next, signal, today?.wallpaper.id === next.id && today.direct);
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!daily) throw error;
+          // 当天的直连或缓存已不可用，仍依照当前来源重新取图。
+        }
+      }
+      if (!src) {
+        ({ next, src } = await fetchRandomWallpaper({ source, previous: next || wallpaper.value, signal, load }));
+      }
+
+      try {
+        signal.throwIfAborted();
+        const changes = {};
+        if (switchMode && wallpaperMode.value !== 'random') changes.wallpaper_mode = 'random';
+        if (!restore || next.id !== restore.id || next.url !== restore.url) {
+          changes.wallpaper_current = wallpaperToSetting(next);
+        }
+        if (Object.keys(changes).length) await data.saveWallpaperSettings(changes, expected);
+        signal.throwIfAborted();
+        if (changes.wallpaper_mode) wallpaperMode.value = 'random';
+        wallpaper.value = next;
+        wallpaperId.value = next.id;
+        setWallpaperUrl(src);
+        const direct = src === next.url && !next.id.startsWith('builtin:');
+        if (!today || today.wallpaper.id !== next.id || today.direct !== direct) {
+          await rememberDailyWallpaper(next, day, direct, source);
+        }
+        signal.throwIfAborted();
+        return next;
+      } catch (error) {
+        releaseUnused(src);
+        throw error;
+      }
+    }
+
     try {
-      let next = daily ? await readDailyWallpaper(wallpaperDay()) : null;
-      if (request !== wallpaperRequest) return null;
-      if (!next) {
-        next = await fetchRandomWallpaper(wallpaperId.value);
-        if (request !== wallpaperRequest) return null;
+      if (restore && !wallpaperSrc.value) {
+        const cached = await loadCachedWallpaper(restore, signal);
+        if (signal.aborted) {
+          releaseUnused(cached);
+          return null;
+        }
+        if (cached) setWallpaperUrl(cached);
+        if (cached && !daily) return restore;
       }
-      const source = await prepareWallpaper(next);
-      if (request !== wallpaperRequest) return null;
-      wallpaper.value = next;
-      wallpaperId.value = next.id;
-      setWallpaperSource(source);
-      void rememberDailyWallpaper(next);
-      if (switchMode || wallpaperMode.value !== 'random') {
-        wallpaperMode.value = 'random';
-        scheduleSetting('wallpaper_mode', 'random', '壁纸模式', 60);
+      if (globalThis.navigator?.locks) {
+        return await navigator.locks.request(`ytab-daily-wallpaper:${source}`, { signal }, update);
       }
-      scheduleSetting('wallpaper_current', wallpaperToSetting(next), '当前远程壁纸', 60);
-      return next;
+      return await update();
     } catch (error) {
-      if (request === wallpaperRequest) wallpaperError.value = error?.message || '获取壁纸失败';
+      if (!signal.aborted) wallpaperError.value = error?.message || '获取壁纸失败';
       return null;
     } finally {
-      if (request === wallpaperRequest) wallpaperLoading.value = false;
+      if (!signal.aborted) {
+        wallpaperLoading.value = false;
+        wallpaperController = null;
+      }
+    }
+  }
+
+  async function setWallpaperSource(value) {
+    const source = normalizeWallpaperSource(value);
+    if (source === wallpaperSource.value) return;
+    cancelWallpaperRefresh();
+    wallpaperSource.value = source;
+    try {
+      // 选择立即持久化，原图保留到新图可显示。失败后下次打开仍会按新来源重试。
+      await data.saveWallpaperSettings({ wallpaper_source: source });
+    } catch {
+      wallpaperSource.value = normalizeWallpaperSource(data.getSetting('wallpaper_source'));
+      wallpaperError.value = '无法保存壁纸来源，请重新选择';
+      return;
+    }
+    if (source === wallpaperSource.value && wallpaperMode.value === 'random') {
+      await refreshWallpaper({ switchMode: false, daily: true, restore: parseWallpaper(wallpaper.value) });
     }
   }
 
   async function setWallpaperMode(nextMode) {
     if (!VALID_WALLPAPER_MODES.includes(nextMode) || nextMode === wallpaperMode.value) return;
+    cancelWallpaperRefresh();
     wallpaperMode.value = nextMode;
-    scheduleSetting('wallpaper_mode', nextMode, '壁纸模式', 60);
-    if (nextMode === 'random' && !wallpaper.value) await refreshWallpaper({ switchMode: false });
+    await data.saveWallpaperSettings({ wallpaper_mode: nextMode });
+    if (nextMode === 'random' && wallpaperMode.value === nextMode) {
+      const restore = parseWallpaper(wallpaper.value);
+      await refreshWallpaper({
+        switchMode: false, restore,
+        daily: !matchesWallpaperSource(restore, wallpaperSource.value) || autoRandomWallpaper.value,
+      });
+    }
   }
 
-  /** 随机换一张，并自动切到随机壁纸模式。 */
-  async function randomizeWallpaper() {
+  function randomizeWallpaper() {
     return refreshWallpaper({ switchMode: true });
   }
 
   function setAutoRandomWallpaper(value) {
     autoRandomWallpaper.value = Boolean(value);
-    scheduleSetting('wallpaper_auto_random', autoRandomWallpaper.value ? '1' : '0', '随机壁纸自动更换', 60);
+    return data.saveWallpaperSettings({ wallpaper_auto_random: autoRandomWallpaper.value ? '1' : '0' });
   }
 
   /** 应用本地壁纸；传入空字符串表示移除本地图片。 */
   function setLocalWallpaper(value) {
     const next = String(value ?? '');
+    if (next) cancelWallpaperRefresh();
     localWallpaper.value = next;
     if (next) {
       if (wallpaperMode.value !== 'local') {
         wallpaperMode.value = 'local';
-        scheduleSetting('wallpaper_mode', 'local', '壁纸模式', 60);
+        void data.saveWallpaperSettings({ wallpaper_mode: 'local' });
       }
     } else if (wallpaperMode.value === 'local') {
       wallpaperMode.value = 'solid';
-      scheduleSetting('wallpaper_mode', 'solid', '壁纸模式', 60);
+      void data.saveWallpaperSettings({ wallpaper_mode: 'solid' });
     }
     scheduleSetting('backgroundImage_model', next, '本地壁纸', 60);
   }
@@ -558,8 +641,7 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   function resetAppearance() {
-    wallpaperRequest += 1;
-    wallpaperLoading.value = false;
+    cancelWallpaperRefresh();
     mode.value = 'system';
     setAutoAccent(false);
     manualAccent.value = DEFAULT_ACCENT;
@@ -568,10 +650,11 @@ export const useThemeStore = defineStore('theme', () => {
     footer.value = DEFAULT_FOOTER;
     localWallpaper.value = '';
     wallpaperMode.value = 'solid';
+    wallpaperSource.value = 'auto';
     wallpaperId.value = '';
     wallpaper.value = null;
     wallpaperError.value = '';
-    setWallpaperSource('');
+    setWallpaperUrl('');
     void clearWallpaperCache();
     autoRandomWallpaper.value = true;
     radius.value = DEFAULT_RADIUS;
@@ -593,9 +676,9 @@ export const useThemeStore = defineStore('theme', () => {
     scheduleSetting('title', title.value, '网站标题', 40);
     scheduleSetting('footer', footer.value, '页脚文字', 40);
     scheduleSetting('backgroundImage_model', '', '本地壁纸', 40);
-    scheduleSetting('wallpaper_mode', 'solid', '壁纸模式', 40);
-    scheduleSetting('wallpaper_current', '', '当前随机壁纸', 40);
-    scheduleSetting('wallpaper_auto_random', '1', '随机壁纸自动更换', 40);
+    void data.saveWallpaperSettings({
+      wallpaper_mode: 'solid', wallpaper_source: 'auto', wallpaper_current: '', wallpaper_auto_random: '1',
+    });
     scheduleSetting('ui_radius', String(DEFAULT_RADIUS), '界面圆角', 40);
     scheduleSetting('ui_blur', String(DEFAULT_BLUR), '毛玻璃模糊强度', 40);
     scheduleSetting('ui_glass', String(DEFAULT_GLASS), '玻璃材质透明度', 40);
@@ -618,6 +701,7 @@ export const useThemeStore = defineStore('theme', () => {
     footer,
     localWallpaper,
     wallpaperMode,
+    wallpaperSource,
     wallpaperId,
     wallpaper,
     wallpaperLoading,
@@ -625,7 +709,6 @@ export const useThemeStore = defineStore('theme', () => {
     autoRandomWallpaper,
     backgroundImage,
     wallpaperName,
-    wallpaperKey,
     iconCardStyle,
     radius,
     blur,
@@ -650,6 +733,7 @@ export const useThemeStore = defineStore('theme', () => {
     setLocalWallpaper,
     setBackgroundImage,
     setWallpaperMode,
+    setWallpaperSource,
     randomizeWallpaper,
     refreshWallpaper,
     setAutoRandomWallpaper,

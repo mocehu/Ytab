@@ -76,7 +76,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import { message } from 'ant-design-vue';
-import { CloseOutlined, LinkOutlined, LoadingOutlined, PlusOutlined } from '@ant-design/icons-vue';
+import { CloseOutlined, LinkOutlined, LoadingOutlined, PlusOutlined } from '@/utils/kubaiIcons';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import { usePageTitle } from '@/composables/usePageTitle';
 import useDataStore from '@/stores/modules/data';

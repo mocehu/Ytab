@@ -1,4 +1,5 @@
 import { openDB } from 'idb';
+import { matchesWallpaperSource, parseWallpaper } from './wallpapers.js';
 
 /**
  * 远程壁纸的本地副本与每日选择。
@@ -18,6 +19,7 @@ const MAX_BLOB_BYTES = 12 * 1024 * 1024;
 const FETCH_TIMEOUT = 18000;
 
 let databasePromise = null;
+let cacheGeneration = 0;
 const objectUrls = new Map();
 const cacheInFlight = new Map();
 
@@ -55,23 +57,32 @@ export function wallpaperDay(date = new Date()) {
   ].join('-');
 }
 
-/** 读取今天的壁纸选择；不是今天的记录返回 null。 */
-export async function readDailyWallpaper(day = wallpaperDay()) {
+// 旧版的 daily 记录继续供自动模式使用。
+function dailyKey(source) {
+  return source === 'auto' ? DAILY_KEY : `${DAILY_KEY}:${source}`;
+}
+
+export async function readDailyWallpaper(day = wallpaperDay(), source = 'auto') {
   try {
     const database = await getMediaDB();
-    const record = await database.get(STATE, DAILY_KEY);
-    if (record?.date !== day || !record.wallpaper?.id || !record.wallpaper?.url) return null;
-    return record.wallpaper;
+    const record = await database.get(STATE, dailyKey(source));
+    if (record?.date !== day) return null;
+    const wallpaper = parseWallpaper(record.wallpaper);
+    if (!matchesWallpaperSource(wallpaper, source)) return null;
+    return { wallpaper, direct: record.direct === true };
   } catch {
     return null;
   }
 }
 
-export async function rememberDailyWallpaper(wallpaper, day = wallpaperDay()) {
-  if (!wallpaper?.id || !/^https:\/\//.test(String(wallpaper.url || ''))) return false;
+export async function rememberDailyWallpaper(wallpaper, day = wallpaperDay(), direct = false, source = 'auto') {
+  const generation = cacheGeneration;
+  const photo = parseWallpaper(wallpaper);
+  if (!matchesWallpaperSource(photo, source)) return false;
   try {
     const database = await getMediaDB();
-    await database.put(STATE, { key: DAILY_KEY, date: day, wallpaper, updatedAt: Date.now() });
+    if (generation !== cacheGeneration) return false;
+    await database.put(STATE, { key: dailyKey(source), date: day, wallpaper: photo, direct, updatedAt: Date.now() });
     return true;
   } catch {
     return false;
@@ -92,7 +103,8 @@ export async function getCachedWallpaperUrl(wallpaper) {
     }
     if (now - record.lastUsed > 60 * 60 * 1000) {
       // 只需大致维护最近使用顺序，避免每次组件读取都写一次 IndexedDB。
-      await database.put(WALLPAPERS, { ...record, lastUsed: now });
+      // 更新使用时间失败也不能把已经读出的图片判成未命中。
+      await database.put(WALLPAPERS, { ...record, lastUsed: now }).catch(() => {});
     }
     return urlForRecord(record);
   } catch {
@@ -121,11 +133,15 @@ async function pruneCache(database, keepId) {
  * 下载并缓存一张壁纸，返回本次会话可直接交给 <img> 的 blob: 地址。
  * 下载、校验或本地写入失败时抛出错误，由调用方回退到远程 HTTPS 地址。
  */
-async function cacheWallpaperInternal(wallpaper) {
+async function cacheWallpaperInternal(wallpaper, signal) {
+  const generation = cacheGeneration;
   if (!wallpaper?.id || !/^https:\/\//.test(String(wallpaper.url || ''))) throw new Error('壁纸地址无效');
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, FETCH_TIMEOUT);
+  signal?.addEventListener('abort', abort, { once: true });
   try {
+    signal?.throwIfAborted();
     const response = await fetch(wallpaper.url, {
       mode: 'cors',
       credentials: 'omit',
@@ -137,12 +153,15 @@ async function cacheWallpaperInternal(wallpaper) {
     const type = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     if (!type.startsWith('image/')) throw new Error('壁纸响应不是图片');
     const blob = await response.blob();
+    signal?.throwIfAborted();
+    if (generation !== cacheGeneration) throw new Error('壁纸缓存已重置');
     if (!blob.size || blob.size > MAX_BLOB_BYTES) throw new Error('壁纸文件大小不合适');
     const now = Date.now();
     const record = { id: String(wallpaper.id), url: wallpaper.url, blob, cachedAt: now, lastUsed: now };
     const source = urlForRecord(record);
     try {
       const database = await getMediaDB();
+      if (generation !== cacheGeneration || signal?.aborted) return source;
       await database.put(WALLPAPERS, record);
       await pruneCache(database, record.id);
     } catch {
@@ -151,17 +170,20 @@ async function cacheWallpaperInternal(wallpaper) {
     return source;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
 }
 
 /** 同一张壁纸并发进入多个组件时共享一次下载，避免重复占用带宽与存储。 */
-export function cacheWallpaper(wallpaper) {
+export function cacheWallpaper(wallpaper, signal) {
   if (!wallpaper?.id) return Promise.reject(new Error('壁纸地址无效'));
   const key = `${wallpaper.id}|${wallpaper.url || ''}`;
   const pending = cacheInFlight.get(key);
-  if (pending) return pending;
-  const task = cacheWallpaperInternal(wallpaper).finally(() => cacheInFlight.delete(key));
-  cacheInFlight.set(key, task);
+  if (pending && !pending.signal?.aborted) return pending.task;
+  const task = cacheWallpaperInternal(wallpaper, signal).finally(() => {
+    if (cacheInFlight.get(key)?.task === task) cacheInFlight.delete(key);
+  });
+  cacheInFlight.set(key, { signal, task });
   return task;
 }
 
@@ -186,12 +208,14 @@ export function releaseWallpaperUrl(url) {
 
 /** 恢复默认外观或清空数据时，同时丢弃每日选择与图片副本。 */
 export async function clearWallpaperCache() {
+  cacheGeneration++;
+  cacheInFlight.clear();
   for (const url of objectUrls.values()) URL.revokeObjectURL(url);
   objectUrls.clear();
   try {
     const database = await getMediaDB();
     await database.clear(WALLPAPERS);
-    await database.delete(STATE, DAILY_KEY);
+    await database.clear(STATE);
   } catch {
     // 忽略不可用的本地缓存。
   }

@@ -69,9 +69,10 @@
           </span>
           <div class="location-copy">
             <select v-model="form.pageId" aria-label="保存到桌面" @change="form.group_id = null">
+              <option value="">仅保存在书签库</option>
               <option v-for="page in desktop.pages" :key="page.id" :value="page.id">{{ page.name }}</option>
             </select>
-            <select v-model="form.group_id" aria-label="保存到文件夹">
+            <select v-if="form.pageId" v-model="form.group_id" aria-label="保存到文件夹">
               <option :value="null">直接放在桌面</option>
               <option v-for="group in folders" :key="group.id" :value="group.id">{{ group.name }}</option>
             </select>
@@ -120,9 +121,61 @@
           </div>
 
           <template v-if="form.icon_mode === 'favicon'">
+            <label class="icon-source-picker">
+              <span>图标来源</span>
+              <select v-model="form.icon_source" aria-label="图标来源" @change="setIconSource(form.icon_source)">
+                <option v-for="option in iconSourceOptions" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </option>
+              </select>
+            </label>
+            <div v-if="form.icon_source === 'apple-app-store'" class="app-store-picker">
+              <div class="app-store-search-row">
+                <a-input
+                  v-model:value="appStoreQuery"
+                  size="small"
+                  maxlength="2048"
+                  placeholder="应用名称、App Store 链接或 ID"
+                  aria-label="Apple App Store 应用名称、链接或 ID"
+                  @press-enter="searchAppStore"
+                />
+                <select v-model="appStoreCountry" class="app-store-country" aria-label="App Store 地区">
+                  <option v-for="country in appStoreCountries" :key="country.value" :value="country.value">
+                    {{ country.label }}
+                  </option>
+                </select>
+                <a-button size="small" :loading="appStoreLoading" @click="searchAppStore">
+                  <SearchOutlined v-if="!appStoreLoading" /> 搜索
+                </a-button>
+              </div>
+              <p v-if="appStoreError" class="icon-mode-error" role="alert">{{ appStoreError }}</p>
+              <div v-if="appStoreResults.length" class="app-store-results" role="listbox" aria-label="App Store 搜索结果">
+                <button
+                  v-for="item in appStoreResults"
+                  :key="item.id"
+                  type="button"
+                  class="app-store-result"
+                  :class="{ 'is-selected': form.site_icon === item.artworkUrl }"
+                  role="option"
+                  :aria-selected="form.site_icon === item.artworkUrl"
+                  @click="chooseAppStoreIcon(item)"
+                >
+                  <img :src="item.artworkUrl" alt="" referrerpolicy="no-referrer" />
+                  <span class="app-store-result-copy">
+                    <strong>{{ item.name }}</strong>
+                    <small>{{ item.artist || 'Apple App Store' }}</small>
+                  </span>
+                  <CheckCircleOutlined v-if="form.site_icon === item.artworkUrl" />
+                </button>
+              </div>
+              <p class="icon-mode-note">
+                <GlobalOutlined />
+                <span>搜索词会发送给 Apple，选中的图标地址会随书签保存。</span>
+              </p>
+            </div>
             <div class="icon-mode-note">
               <GlobalOutlined />
-              <span>获取图标时会向图标服务发送域名。</span>
+              <span>{{ selectedIconSource?.hint || '按需加载图标。' }}</span>
             </div>
           </template>
 
@@ -178,20 +231,26 @@ import {
   LinkOutlined,
   LockOutlined,
   PictureOutlined,
+  SearchOutlined,
   UploadOutlined,
-} from '@ant-design/icons-vue';
+} from '@/utils/kubaiIcons';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import { usePageTitle } from '@/composables/usePageTitle';
 import useDataStore from '@/stores/modules/data';
 import useDesktopStore from '@/stores/modules/desktop';
 import { pageGroupIds } from '@/utils/bookmarkPlan';
 import {
+  ICON_SOURCE_OPTIONS,
+  ICON_DEFAULT_SOURCE_KEY,
+  normalizeAppStoreIcon,
   normalizeIconMode,
+  normalizeIconSource,
   normalizeIconText,
   normalizeLocalIcon,
   normalizeUrl,
   suggestBookmarkName,
 } from '@/utils/link';
+import { AppStoreAccessError, searchAppleAppStore } from '@/utils/appStoreIcons';
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -211,9 +270,26 @@ const form = reactive({
   pageId: '',
   icon: '',
   icon_mode: 'favicon',
+  icon_source: 'auto',
+  site_icon: '',
   icon_text: '',
 });
 const errors = reactive({ url: '' });
+const appStoreQuery = ref('');
+const appStoreResults = ref([]);
+const appStoreLoading = ref(false);
+const appStoreError = ref('');
+const appStoreCountry = ref('auto');
+const appStoreCountries = [
+  { value: 'auto', label: '自动地区' },
+  { value: 'cn', label: '中国大陆' },
+  { value: 'us', label: '美国' },
+  { value: 'jp', label: '日本' },
+  { value: 'kr', label: '韩国' },
+  { value: 'sg', label: '新加坡' },
+  { value: 'gb', label: '英国' },
+];
+let appStoreRequest = 0;
 
 const visible = computed({
   get: () => props.open,
@@ -229,6 +305,8 @@ const folders = computed(() => {
 });
 
 const iconSrc = computed(() => normalizeLocalIcon(form.icon));
+const iconSourceOptions = ICON_SOURCE_OPTIONS;
+const selectedIconSource = computed(() => iconSourceOptions.find(item => item.value === form.icon_source));
 
 const { pageTitle, titleLoading, resolveTitle } = usePageTitle(
   computed(() => form.url),
@@ -240,7 +318,8 @@ const previewBookmark = computed(() => ({
     pageTitle.value ||
     (titleLoading.value ? '读取中…' : suggestBookmarkName(form.url) || 'Y'),
   icon: iconSrc.value,
-  site_icon: props.bookmark?.site_icon,
+  site_icon: form.site_icon || props.bookmark?.site_icon,
+  icon_source: form.icon_source,
   icon_mode: form.icon_mode,
   icon_text: normalizeIconText(form.icon_text),
   url: form.url,
@@ -250,16 +329,62 @@ function setIconMode(mode) {
   if (mode === 'favicon' || mode === 'text' || mode === 'custom') form.icon_mode = mode;
 }
 
+function setIconSource(source) {
+  form.icon_source = normalizeIconSource(source);
+  appStoreError.value = '';
+  appStoreResults.value = [];
+}
+
+async function searchAppStore() {
+  if (appStoreLoading.value) return;
+  const query = appStoreQuery.value.trim() || form.name.trim() || suggestBookmarkName(form.url);
+  if (!query) {
+    appStoreError.value = '请先输入应用名称或网址';
+    return;
+  }
+  const request = ++appStoreRequest;
+  appStoreLoading.value = true;
+  appStoreError.value = '';
+  appStoreResults.value = [];
+  try {
+    const results = await searchAppleAppStore({ term: query, country: appStoreCountry.value, limit: 8 });
+    if (request !== appStoreRequest) return;
+    appStoreResults.value = results;
+    if (!results.length) appStoreError.value = '没有找到应用，请换一个名称或切换其他来源';
+  } catch (error) {
+    if (request !== appStoreRequest) return;
+    appStoreError.value = error instanceof AppStoreAccessError
+      ? error.message
+      : error?.name === 'AbortError' ? '搜索超时，请重试' : '暂时无法连接 Apple App Store，请稍后重试';
+  } finally {
+    if (request === appStoreRequest) appStoreLoading.value = false;
+  }
+}
+
+function chooseAppStoreIcon(item) {
+  const icon = normalizeAppStoreIcon(item?.artworkUrl);
+  if (!icon) return;
+  form.site_icon = icon;
+  appStoreError.value = '';
+}
+
 function resetForm() {
   errors.url = '';
+  appStoreRequest += 1;
+  appStoreLoading.value = false;
+  appStoreError.value = '';
+  appStoreResults.value = [];
+  appStoreCountry.value = 'auto';
   const bookmark = props.bookmark;
-  form.pageId = desktop.pageFor(bookmark || { group_id: props.targetGroupId }).id;
+  form.pageId = bookmark?.libraryOnly ? '' : desktop.pageFor(bookmark || { group_id: props.targetGroupId }).id;
   if (bookmark?.id) {
     form.url = bookmark.url || '';
     form.name = bookmark.name || '';
     form.group_id = bookmark.group_id == null ? null : Number(bookmark.group_id);
     form.icon = normalizeLocalIcon(bookmark.icon);
     form.icon_mode = normalizeIconMode(bookmark.icon_mode, form.icon);
+    form.icon_source = normalizeIconSource(bookmark.icon_source);
+    form.site_icon = normalizeAppStoreIcon(bookmark.site_icon) || bookmark.site_icon || '';
     form.icon_text = normalizeIconText(bookmark.icon_text);
   } else {
     form.url = '';
@@ -269,8 +394,11 @@ function resetForm() {
       : null;
     form.icon = '';
     form.icon_mode = 'favicon';
+    form.icon_source = normalizeIconSource(data.getSetting(ICON_DEFAULT_SOURCE_KEY, 'auto'));
+    form.site_icon = '';
     form.icon_text = '';
   }
+  appStoreQuery.value = form.name || suggestBookmarkName(form.url);
 }
 
 watch(
@@ -313,6 +441,10 @@ function validate() {
     message.warning('请先选择图片或 SVG，或切换到网站图标 / 文字图标');
     return false;
   }
+  if (form.icon_mode === 'favicon' && form.icon_source === 'apple-app-store' && !normalizeAppStoreIcon(form.site_icon)) {
+    message.warning('请先搜索并选择一个 App Store 应用图标，或切换其他来源');
+    return false;
+  }
   return true;
 }
 
@@ -327,9 +459,12 @@ async function handleSave() {
     const payload = {
       url: normalized,
       name,
+      libraryOnly: !form.pageId,
       group_id: data.groupById.has(Number(form.group_id)) ? Number(form.group_id) : null,
       icon: iconSrc.value,
       icon_mode: form.icon_mode,
+      icon_source: form.icon_source,
+      site_icon: form.site_icon,
       icon_text: normalizeIconText(form.icon_text),
     };
     const saved = isEdit.value
@@ -502,6 +637,148 @@ function handleCancel() {
   margin-top: 8px;
 }
 
+.icon-source-picker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.icon-source-picker span {
+  flex: 0 0 auto;
+}
+
+.icon-source-picker select {
+  min-width: 0;
+  max-width: 100%;
+  height: 29px;
+  padding: 0 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background: var(--surface-solid);
+  font: inherit;
+  cursor: pointer;
+}
+
+.icon-source-picker select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-store-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.app-store-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-store-search-row :deep(.ant-input-affix-wrapper),
+.app-store-search-row :deep(.ant-input) {
+  min-width: 0;
+  flex: 1;
+  border-radius: var(--radius-control);
+}
+
+.app-store-country {
+  flex: 0 0 auto;
+  width: 84px;
+  height: 29px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background: var(--surface-solid);
+  font: inherit;
+  font-size: 10px;
+}
+
+.app-store-country:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-store-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  max-height: 186px;
+  overflow: auto;
+  padding: 2px;
+}
+
+.app-store-result {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background: var(--surface-solid);
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-store-result:hover,
+.app-store-result.is-selected {
+  border-color: rgba(var(--accent-rgb), 0.62);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.app-store-result img {
+  width: 31px;
+  height: 31px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.app-store-result-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.app-store-result-copy strong,
+.app-store-result-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-store-result-copy strong {
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.app-store-result-copy small {
+  color: var(--faint);
+  font-size: 9.5px;
+}
+
+.app-store-result > .anticon {
+  flex: 0 0 auto;
+  color: var(--success);
+  font-size: 13px;
+}
+
+.icon-mode-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
 .icon-mode-note {
   display: flex;
   align-items: flex-start;
@@ -571,6 +848,19 @@ function handleCancel() {
   .icon-row {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .app-store-results {
+    grid-template-columns: 1fr;
+  }
+
+  .app-store-search-row {
+    flex-wrap: wrap;
+  }
+
+  .app-store-search-row :deep(.ant-input-affix-wrapper),
+  .app-store-search-row :deep(.ant-input) {
+    flex-basis: calc(100% - 90px);
   }
 }
 </style>

@@ -6,7 +6,7 @@ import { zipSync } from 'fflate'
 const fileName = 'downloads/Y-Tab-extension.zip'
 
 // 两种扩展构建共用资源清单，避免把产品入口、预览图和下载包本身装进扩展。
-export function extensionAssets() {
+export function extensionAssets(withHistory = false) {
   let publicDir
   return {
     name: 'ytab-extension-assets',
@@ -16,11 +16,17 @@ export function extensionAssets() {
     async generateBundle() {
       const wallpapers = await readdir(join(publicDir, 'wallpapers'))
       const files = [
-        'manifest.json', 'favicon.ico', 'icon.svg', 'pwa-192x192.png', 'pwa-512x512.png',
+        'manifest.json', 'capture.html', 'capture.js', 'favicon.ico', 'ytab_logo.png', 'icon.svg', 'pwa-192x192.png', 'pwa-512x512.png',
         ...wallpapers.filter(name => name.endsWith('.svg')).map(name => 'wallpapers/' + name),
       ]
       for (const fileName of files) {
-        this.emitFile({ type: 'asset', fileName, source: await readFile(join(publicDir, fileName)) })
+        let source = await readFile(join(publicDir, fileName))
+        if (withHistory && fileName === 'manifest.json') {
+          const manifest = JSON.parse(source)
+          manifest.optional_permissions.push('history')
+          source = JSON.stringify(manifest, null, 2)
+        }
+        this.emitFile({ type: 'asset', fileName, source })
       }
     },
   }

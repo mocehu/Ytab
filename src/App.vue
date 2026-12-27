@@ -3,13 +3,13 @@
     <div class="app-viewport">
       <Home v-if="ready" />
       <div v-else-if="fatalError" class="boot-screen">
-        <div class="boot-mark">Y</div>
+        <img class="boot-mark" :src="brandLogo" alt="Y-Tab" />
         <h1>暂时无法打开本地桌面</h1>
         <p>{{ fatalError }}</p>
         <button class="soft-button" type="button" @click="reload">重新加载</button>
       </div>
       <div v-else class="boot-screen" aria-live="polite">
-        <div class="boot-mark boot-mark-pulse">Y</div>
+        <img class="boot-mark boot-mark-pulse" :src="brandLogo" alt="Y-Tab" />
         <p class="boot-caption">正在打开你的本地桌面…</p>
       </div>
     </div>
@@ -34,6 +34,7 @@ const dockStore = useDockStore();
 
 const ready = ref(false);
 const fatalError = ref('');
+const brandLogo = import.meta.env.BASE_URL + 'ytab_logo.png';
 
 watch(
   () => themeStore.title,

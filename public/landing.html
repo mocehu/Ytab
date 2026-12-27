@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#3969cf" />
-    <meta name="description" content="用 Y-Tab 把新标签页变成书签桌面。平滑圆角、自适应网格和 Dock 快捷栏都能按喜好调整。Chrome 插件支持收藏夹本地 AI 自动分类，也能显示浏览器推荐的常用网站。" />
-    <title>Y-Tab 新标签页 · 让本地 AI 帮你整理收藏夹</title>
-    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="Y-Tab 是可搜索、可自定义的书签桌面与新标签页。把收藏夹、常用网站和工作流放在一个桌面里。" />
+    <title>Y-Tab · 可自定义的书签桌面</title>
+    <link rel="icon" type="image/png" href="./ytab_logo.png" />
     <link rel="stylesheet" href="./landing/style.css" />
     <script src="./landing/main.js" defer></script>
   </head>
@@ -30,13 +30,14 @@
 
     <header class="site-header">
       <div class="nav-wrap">
-        <a class="brand" href="#top" aria-label="Y-Tab 首页"><img src="./icon.svg" width="40" height="40" alt="" />Y-Tab</a>
+        <a class="brand" href="#top" aria-label="Y-Tab 首页"><img src="./ytab_logo.png" width="40" height="40" alt="" />Y-Tab</a>
         <button class="menu-toggle" aria-expanded="false" aria-controls="nav" aria-label="导航菜单" type="button">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
         </button>
         <nav id="nav" aria-label="主导航">
           <a href="#top" aria-current="location">首页</a>
           <a href="#features">功能介绍</a>
+          <a href="#flow">工作流</a>
           <a href="#start">安装指南</a>
           <a href="#boundary">常见问题</a>
           <a class="github" href="https://github.com/mocehu/Ytab" target="_blank" rel="noopener noreferrer">
@@ -44,6 +45,7 @@
               <path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.25.8-.56v-2.2c-3.3.7-4-1.4-4-1.4-.53-1.33-1.3-1.7-1.3-1.7-1.06-.72.08-.7.08-.7 1.17.1 1.8 1.2 1.8 1.2 1.05 1.8 2.74 1.28 3.43.98.1-.78.41-1.28.75-1.58-2.6-.3-5.34-1.3-5.34-5.8 0-1.28.46-2.32 1.2-3.14-.12-.3-.52-1.49.11-3.1 0 0 .98-.32 3.22 1.2a11.1 11.1 0 0 1 5.87 0c2.24-1.52 3.2-1.2 3.2-1.2.65 1.61.25 2.8.12 3.1.76.82 1.2 1.86 1.2 3.15 0 4.5-2.74 5.48-5.35 5.78.42.36.8 1.08.8 2.2v3.2c0 .32.22.67.81.56A11.7 11.7 0 0 0 12 .6Z"/>
             </svg>GitHub
           </a>
+          <a class="nav-install" href="./downloads/Y-Tab-extension.zip" download>安装插件</a>
         </nav>
       </div>
     </header>
@@ -62,8 +64,8 @@
             </g>
           </svg>
         </div>
-        <h1 id="headline">把收藏夹变成桌面</h1>
-        <p class="tagline">用本地 AI 整理书签，把常用网站放进 Dock</p>
+        <h1 id="headline"><span>把收藏夹，</span><span>变成桌面</span></h1>
+        <p class="tagline">一个新标签页，收好书签、常用网站和工作流</p>
         <div class="hero-actions">
           <a class="button primary" href="./downloads/Y-Tab-extension.zip" download>
             <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#chrome"/></svg>下载 Chrome 插件
@@ -74,17 +76,34 @@
         </div>
 
         <div id="screens" class="showcase" role="region" aria-label="桌面外观预览" aria-roledescription="轮播图">
+          <div class="showcase-signal" aria-hidden="true">
+            <span class="signal-dot"></span>
+            <span>Y-TAB / LOCAL WORKSPACE</span>
+          </div>
+          <div class="showcase-command" aria-hidden="true">
+            <div class="command-line"><span class="command-kbd">Ctrl K</span><span>快速搜索</span><span class="command-pulse"></span></div>
+            <div class="command-input"><span class="command-caret"></span><span>设计</span></div>
+            <div class="command-result"><span class="result-icon">F</span><span><strong>Figma</strong><small>设计灵感 · 工作桌面</small></span><kbd>↵</kbd></div>
+          </div>
+          <div class="showcase-float float-left" aria-hidden="true">
+            <span class="float-icon"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></span>
+            <span><strong>本地 AI</strong><small>正在整理收藏夹</small></span>
+          </div>
+          <div class="showcase-float float-right" aria-hidden="true">
+            <span class="float-icon float-icon-green"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+            <span><strong>已整理</strong><small>8 条书签已归类</small></span>
+          </div>
           <div class="browser">
             <div class="browser-bar">
               <span class="lights" aria-hidden="true"></span>
-              <span class="tab-title"><img src="./icon.svg" width="16" height="16" alt="" />Y-Tab 新标签页</span>
+              <span class="tab-title"><img src="./ytab_logo.png" width="16" height="16" alt="" />Y-Tab 新标签页</span>
               <button type="button" class="zoom" aria-label="放大桌面预览" title="放大桌面预览">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
               </button>
             </div>
             <picture>
               <source media="(max-width: 600px)" srcset="./landing/compact.webp" />
-              <img class="desktop" src="./landing/workspace.webp" alt="山湖晨光桌面，平滑圆角书签按网格排列，底部 Dock 显示固定和最近常用的书签" width="1920" height="1152" fetchpriority="high" />
+              <img class="desktop" src="./landing/workspace.webp" alt="山湖晨光桌面，平滑圆角书签按网格排列，底部 Dock 显示固定和最近打开的书签" width="1920" height="1152" fetchpriority="high" />
             </picture>
           </div>
           <button class="previous slide-button" aria-label="上一张桌面预览" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#chevron"/></svg></button>
@@ -94,6 +113,11 @@
             <button type="button" aria-label="简约浅色" aria-pressed="false" data-screen="light" data-compact="compact-light"></button>
             <button type="button" aria-label="极光深色" aria-pressed="false" data-screen="dark" data-compact="compact-dark"></button>
           </div>
+          <div class="showcase-proof" aria-label="Y-Tab 特点">
+            <span><strong>Ctrl + K</strong> 跨桌面快速搜索</span>
+            <span><strong>一键导入</strong> 本地 AI 辅助分类</span>
+          </div>
+          <div class="hero-scroll-cue" aria-hidden="true"><span>向下探索</span><i></i></div>
           <span class="sr-only slide-status" aria-live="polite" aria-atomic="true"></span>
         </div>
       </section>
@@ -117,9 +141,9 @@
         <div class="feature-grid">
           <article>
             <h3>Dock 快捷栏</h3>
-            <p>把常用书签拖进 Dock，切换桌面也能随手打开。分隔线另一侧是最近常用的书签，鼠标悬停时图标会放大。</p>
+            <p>把常用书签拖到 Dock 左侧固定。从 Y-Tab 打开的网页会立即出现在右侧，最近打开的排在最前。</p>
             <button class="feature-shot" type="button" aria-label="放大Dock 快捷栏预览">
-              <img src="./landing/dock.webp" width="1326" height="478" loading="lazy" alt="深色 Dock 上的 Figma 图标悬停放大，分隔线右侧是最近常用的知乎和 Spotify" />
+              <img src="./landing/dock.webp" width="1326" height="478" loading="lazy" alt="深色 Dock 上的 Figma 图标悬停放大，分隔线右侧是最近打开的知乎和 Spotify" />
             </button>
           </article>
           <article>
@@ -170,6 +194,42 @@
         </div>
       </section>
 
+      <section class="motion-demo" id="flow" aria-labelledby="motion-demo-title">
+        <div class="wrap">
+          <div class="motion-demo-head" data-reveal>
+            <span class="section-kicker">Y-TAB IN MOTION</span>
+            <h2 id="motion-demo-title">让每一次打开，都有下一步</h2>
+            <p>收藏夹、搜索和桌面布局在同一条工作流里自然衔接。点击步骤，或向下滚动看看它如何发生。</p>
+          </div>
+          <div class="motion-demo-grid" data-reveal>
+            <div class="motion-demo-steps" role="tablist" aria-label="Y-Tab 工作流">
+              <button type="button" role="tab" aria-selected="true" aria-controls="demo-scene" data-demo-step="collect">
+                <span class="step-index">01</span><span><strong>收进来</strong><small>把浏览器收藏夹带回本地</small></span><i></i>
+              </button>
+              <button type="button" role="tab" aria-selected="false" aria-controls="demo-scene" data-demo-step="organize">
+                <span class="step-index">02</span><span><strong>理清楚</strong><small>按主题分桌面和文件夹</small></span><i></i>
+              </button>
+              <button type="button" role="tab" aria-selected="false" aria-controls="demo-scene" data-demo-step="find">
+                <span class="step-index">03</span><span><strong>找得到</strong><small>用 Ctrl + K 立即打开</small></span><i></i>
+              </button>
+            </div>
+            <div class="motion-demo-window" id="demo-scene" data-demo-scene="collect" aria-live="polite">
+              <div class="demo-window-bar"><span class="demo-lights"><i></i><i></i><i></i></span><span class="demo-window-title">Y-Tab · 工作桌面</span><span class="demo-window-meta">本地模式</span></div>
+              <div class="demo-window-body">
+                <div class="demo-search"><span class="demo-search-icon">⌕</span><span class="demo-typing">读取收藏夹</span><span class="demo-caret"></span><kbd>Ctrl K</kbd></div>
+                <div class="demo-board">
+                  <div class="demo-folder demo-folder-left"><span class="folder-label">待整理</span><span class="demo-chip chip-blue">响应式布局</span><span class="demo-chip chip-purple">设计规范</span><span class="demo-chip chip-orange">AI 工具</span></div>
+                  <div class="demo-folder demo-folder-right"><span class="folder-label">前端开发</span><span class="demo-chip chip-green">MDN 文档</span><span class="demo-chip chip-blue">GitHub</span><span class="demo-chip chip-purple">Figma</span></div>
+                  <span class="demo-connector connector-one"></span><span class="demo-connector connector-two"></span>
+                  <div class="demo-ai-badge"><span class="ai-spark">✦</span><span><strong>本地 AI 建议</strong><small>已为 8 条书签匹配分类</small></span><b>✓</b></div>
+                </div>
+              </div>
+              <div class="demo-window-foot"><span class="demo-foot-dot"></span><span>工作区已准备就绪</span><span class="demo-foot-shortcut">Ctrl K</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="install" id="start" aria-labelledby="install-title">
         <div class="wrap">
           <h2 id="install-title">安装到 Chrome</h2>
@@ -200,22 +260,22 @@
         <h2 id="faq-title">常见问题</h2>
         <details open>
           <summary>Chrome 插件和网页版有什么区别？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
-          <p>插件会接管 Chrome 新标签页，可以读取收藏夹，还能在你授权后显示浏览器常用网站。网页版打开就能用，支持安装为 PWA，无法直接读取浏览器收藏夹或常用网站。</p>
+          <p>插件接管 Chrome 新标签页，点击工具栏图标可收藏当前网页。读取收藏夹和显示浏览器常用网站需要分别授权。网页版支持安装为 PWA，也可以导入浏览器导出的 HTML 收藏夹。</p>
           <p>两个版本都支持多桌面、文件夹、搜索、壁纸和 JSON 备份。数据分别保存在本地，不会自动同步。</p>
         </details>
         <details>
           <summary>收藏夹 AI 自动分类需要联网吗？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
           <p>分类在本机完成，无需联网。安装插件后，打开「设置 → 数据与备份」，点击「读取收藏夹」。模型给出的建议会标注「本地 AI」，无法判断的书签会放进「待整理」。</p>
-          <p>导入会跳过重复网址，保留原来的 Chrome 收藏夹。桌面加载网站图标时可能会访问网络。</p>
+          <p>默认导入书签库，同一网址可保留多个来源。你也可以仅导入到待整理，或选择按主题创建桌面。导入不改动浏览器收藏夹。</p>
         </details>
         <details>
           <summary>浏览器最近访问的网站都会显示吗？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
           <p>「常用网站」只展示浏览器推荐的站点，不按访问时间排列，也不读取完整历史记录。此功能默认关闭，可在插件的「设置 → 外观与网格」中开启并授权。</p>
-          <p>Dock 的推荐单独计算，只根据你在 Y-Tab 中打开书签的频率和时间排序。</p>
+          <p>Dock 右侧只显示从 Y-Tab 打开的书签，按最近打开时间排序。已固定的书签不会重复显示。</p>
         </details>
         <details>
-          <summary>我需要注册账号吗？书签存在哪里？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
-          <p>无需账号。书签、桌面布局和设置都保存在当前浏览器中。加载网站图标、获取网页标题和在线壁纸时，会按需访问相应的网络服务。</p>
+          <summary>我需要注册账号吗？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
+          <p>不需要注册，打开后就能使用。加载网站图标、获取网页标题和在线壁纸时，会按需访问相应的网络服务。</p>
         </details>
         <details>
           <summary>换浏览器或电脑，怎样带走书签？<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#plus"/></svg></summary>
@@ -225,7 +285,7 @@
     </main>
 
     <footer class="wrap">
-      <a class="brand" href="#top"><img src="./icon.svg" alt="" width="32" height="32"/>Y-Tab</a>
+      <a class="brand" href="#top"><img src="./ytab_logo.png" alt="" width="32" height="32"/>Y-Tab</a>
       <a href="./index.html">网页版</a>
       <a href="./downloads/Y-Tab-extension.zip" download>Chrome 插件</a>
       <a href="https://github.com/mocehu/Ytab" target="_blank" rel="noopener noreferrer">GitHub</a>

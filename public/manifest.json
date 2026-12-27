@@ -5,18 +5,21 @@
   "version": "2.1.0",
   "description": "本地优先的新标签页，支持导入 Chrome 收藏夹并自动分类。",
   "permissions": [
-    "bookmarks"
+    "activeTab"
   ],
-  "optional_permissions": ["topSites", "favicon"],
+  "optional_permissions": ["bookmarks", "topSites", "favicon"],
+  "host_permissions": ["https://itunes.apple.com/*"],
+  "optional_host_permissions": ["https://mocehu.github.io/Ytab/*"],
   "chrome_url_overrides": {
     "newtab": "index.html"
   },
   "action": {
-    "default_title": "打开 Y-Tab"
+    "default_title": "收藏当前页面到 Y-Tab",
+    "default_popup": "capture.html"
   },
   "icons": {
-    "16": "pwa-192x192.png",
-    "48": "pwa-192x192.png",
-    "128": "pwa-192x192.png"
+    "16": "ytab_logo.png",
+    "48": "ytab_logo.png",
+    "128": "ytab_logo.png"
   }
 }

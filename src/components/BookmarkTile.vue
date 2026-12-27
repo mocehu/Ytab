@@ -31,6 +31,7 @@
         :title="tileTitle"
         :aria-label="(editing ? '选择 ' : '打开 ') + bookmark.name"
         @click="onLinkClick"
+        @auxclick.middle="onLinkClick"
       >
         <BookmarkGlyph
           :bookmark="bookmark"
@@ -76,6 +77,7 @@
       aria-hidden="true"
       :title="`${bookmark.name}\n${bookmark.url}`"
       @click="onLinkClick"
+      @auxclick.middle="onLinkClick"
     >
       {{ bookmark.name }}
     </a>
@@ -96,7 +98,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { EllipsisOutlined, HolderOutlined } from '@ant-design/icons-vue';
+import { EllipsisOutlined, HolderOutlined } from '@/utils/kubaiIcons';
 import BookmarkActionMenu from '@/components/BookmarkActionMenu.vue';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import useDataStore from '@/stores/modules/data';
@@ -106,7 +108,7 @@ import useDockStore from '@/stores/modules/dock';
 
 const props = defineProps({
   widget: { type: Object, default: null },
-  // 浏览器推荐只复用卡片外观和菜单，不参与桌面排序、选择或 Dock 计数。
+  // 浏览器推荐只复用卡片外观和菜单，不参与桌面排序、选择或 Dock 最近打开记录。
   shortcut: { type: Object, default: null },
   actions: { type: Array, default: null },
   // 文件夹内的快捷入口使用小图标，桌面书签默认仍铺满卡片。

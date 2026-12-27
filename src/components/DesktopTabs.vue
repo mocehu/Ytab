@@ -52,7 +52,7 @@
 
 <script setup>
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import { CheckOutlined, ControlOutlined, DownOutlined, PlusOutlined } from '@ant-design/icons-vue';
+import { CheckOutlined, ControlOutlined, DownOutlined, PlusOutlined } from '@/utils/kubaiIcons';
 import { message } from 'ant-design-vue';
 import useDesktopStore from '@/stores/modules/desktop';
 import DesktopManager from './DesktopManager.vue';

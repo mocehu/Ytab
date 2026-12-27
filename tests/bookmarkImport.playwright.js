@@ -49,6 +49,7 @@ async page => {
     }
     const group = preview.locator('details').filter({ hasText: '前端开发' }).first();
     await group.locator('summary').click();
+    await group.locator('li').first().waitFor();
     check((await group.innerText()).includes('本地 AI'), '未展示 AI 建议来源');
     check((await preview.innerText()).includes('待整理'), '未保留不确定分类');
     await preview.getByRole('button', { name: '取消', exact: true }).click();
@@ -56,6 +57,7 @@ async page => {
     await tab.locator('.empty-desktop').waitFor();
     await tab.locator('.browser-import-button').click();
     await preview.waitFor();
+    await preview.getByLabel('导入方式').selectOption('desktop');
     importing = true;
     await preview.locator('.primary').click();
     await preview.waitFor({ state: 'hidden' });

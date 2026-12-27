@@ -71,7 +71,7 @@ import { message } from 'ant-design-vue';
 import {
   AppstoreOutlined, DownOutlined, EyeInvisibleOutlined, EyeOutlined, PlusOutlined,
   PushpinFilled, PushpinOutlined, ReloadOutlined, UpOutlined,
-} from '@ant-design/icons-vue';
+} from '@/utils/kubaiIcons';
 import useTopSites from '@/stores/modules/topSites';
 import useDesktop from '@/stores/modules/desktop';
 import useDock from '@/stores/modules/dock';

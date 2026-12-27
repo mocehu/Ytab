@@ -74,7 +74,7 @@ import {
   MinusOutlined,
   PushpinFilled,
   PushpinOutlined,
-} from '@ant-design/icons-vue';
+} from '@/utils/kubaiIcons';
 import useDataStore from '@/stores/modules/data';
 import useDesktopStore from '@/stores/modules/desktop';
 import useDockStore from '@/stores/modules/dock';

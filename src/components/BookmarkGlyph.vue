@@ -1,27 +1,27 @@
 <template>
   <span
+    ref="root"
     class="bookmark-glyph"
     :class="[
       `glyph-mode-${mode}`,
       {
-        'glyph-has-image': showImage,
-        'glyph-is-loading': loading,
+        'glyph-has-image': src && !failed,
         'glyph-is-fill': fill,
-        'glyph-multi-letter': glyphChars.length > 1,
       },
     ]"
     :style="glyphStyle"
     aria-hidden="true"
   >
     <img
-      v-if="showImage"
+      v-if="src && !failed"
       :src="src"
       alt=""
       draggable="false"
+      decoding="async"
       referrerpolicy="no-referrer"
       @error="handleError"
     />
-    <span v-else class="bookmark-glyph-letter" :class="`glyph-count-${glyphChars.length}`">
+    <span v-else-if="mode !== 'favicon' || failed || nearby || !bookmark?.url" class="bookmark-glyph-letter" :class="`glyph-count-${glyphChars.length}`">
       <span v-for="(char, index) in glyphChars" :key="`${char}-${index}`" class="glyph-char">{{ char }}</span>
     </span>
   </span>
@@ -29,8 +29,9 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { forgetSiteIcon, resolveSiteIcon, siteIconHint } from '@/utils/favicon';
-import { normalizeIconMode, normalizeIconText, normalizeLocalIcon } from '@/utils/link';
+import { acquireSiteIcon, forgetSiteIcon, siteIconHint } from '@/utils/favicon';
+import { observeIcon } from '@/utils/iconPool';
+import { normalizeIconMode, normalizeIconSource, normalizeIconText, normalizeLocalIcon } from '@/utils/link';
 
 const props = defineProps({
   bookmark: { type: Object, default: () => ({}) },
@@ -45,9 +46,11 @@ const props = defineProps({
 
 const failed = ref(false);
 const remote = ref('');
-let requestId = 0;
+const root = ref(null);
+const nearby = ref(false);
 
 const mode = computed(() => props.localFavicon ? 'favicon' : normalizeIconMode(props.bookmark?.icon_mode, props.bookmark?.icon));
+const iconSource = computed(() => normalizeIconSource(props.bookmark?.icon_source));
 const localSrc = computed(() => normalizeLocalIcon(props.previewSrc || props.bookmark?.icon));
 const src = computed(() => {
   if (props.localFavicon) return props.localFavicon;
@@ -55,57 +58,63 @@ const src = computed(() => {
   if (mode.value === 'favicon') return remote.value;
   return '';
 });
-const showImage = computed(() => Boolean(src.value) && !failed.value);
 
 function handleError() {
   if (mode.value === 'favicon' && remote.value) {
     // 网站图标已加载后失效（例如网站重启）：保留 favicon 状态，退回文字。
-    forgetSiteIcon(props.bookmark?.url, props.bookmark?.site_icon);
+    forgetSiteIcon(props.bookmark?.url, props.bookmark?.site_icon, iconSource.value);
     failed.value = true;
     return;
   }
   failed.value = true;
 }
 
+// 模式切换或换网址时一并释放旧图。屏幕外只保留观察器，不挂载图片或占位字形。
 watch(
-  [() => props.bookmark?.url, mode, localSrc, () => props.localFavicon, () => siteIconHint(props.bookmark?.url, props.bookmark?.site_icon)],
-  async ([url, nextMode], previous, onCleanup) => {
+  [root, mode, iconSource, localSrc, () => props.localFavicon, () => props.bookmark?.url,
+    () => props.bookmark?.site_icon,
+    () => siteIconHint(props.bookmark?.url, props.bookmark?.site_icon)],
+  ([element, nextMode, , local, localFavicon, url], _, onCleanup) => {
     failed.value = false;
-    const current = (requestId += 1);
-    if (props.localFavicon || nextMode !== 'favicon') {
+    if (!element || local || localFavicon || nextMode !== 'favicon' || !url) return;
+    let handle;
+    let timer;
+    const start = async () => {
+      const current = acquireSiteIcon(url, props.bookmark?.site_icon, iconSource.value);
+      handle = current;
+      const resolved = await current.ready;
+      if (current !== handle) return;
+      remote.value = resolved;
+      failed.value = !resolved;
+    };
+    const release = () => {
+      clearTimeout(timer);
+      handle?.release();
+      handle = null;
       remote.value = '';
-      return;
-    }
-    if (!url) {
-      remote.value = '';
-      return;
-    }
-    if (url !== previous?.[0]) remote.value = '';
-    if (!props.bookmark?.id) {
-      const timer = setTimeout(() => loadIcon(url, current), 300);
-      onCleanup(() => clearTimeout(timer));
-      return;
-    }
-    await loadIcon(url, current);
+      nearby.value = false;
+      failed.value = false;
+    };
+    const stop = observeIcon(element, visible => {
+      if (!visible) return release();
+      if (nearby.value) return;
+      nearby.value = true;
+      if (props.bookmark?.id) void start();
+      else timer = setTimeout(start, 300);
+    });
+    onCleanup(() => {
+      stop();
+      release();
+    });
   },
-  { immediate: true },
 );
 
-async function loadIcon(url, current) {
-  const resolved = await resolveSiteIcon(url, props.bookmark?.site_icon);
-  if (current !== requestId) return;
-  remote.value = resolved;
-  failed.value = !resolved;
-}
-
-const loading = computed(() => mode.value === 'favicon' && !src.value && !failed.value && Boolean(props.bookmark?.url));
-const letter = computed(() => {
+const glyphChars = computed(() => {
   const custom = normalizeIconText(props.bookmark?.icon_text);
-  if (custom) return custom;
+  if (custom) return Array.from(custom);
   const name = String(props.bookmark?.name || props.bookmark?.url || '?').trim();
-  return (Array.from(name)[0] || '?').toUpperCase();
+  return Array.from((Array.from(name)[0] || '?').toUpperCase());
 });
-const glyphChars = computed(() => Array.from(letter.value));
 
 function hashString(value) {
   let hash = 0;
@@ -117,6 +126,9 @@ function hashString(value) {
 }
 
 const glyphStyle = computed(() => {
+  if (mode.value === 'favicon' && props.bookmark?.url && !nearby.value && !failed.value) {
+    return { '--glyph-size': `${props.size}px` };
+  }
   const seed = hashString(String(props.bookmark?.name || props.bookmark?.url || 'y'));
   const count = glyphChars.value.length;
   const ratio = count === 1 ? 0.46 : count === 2 ? 0.36 : 0.34;

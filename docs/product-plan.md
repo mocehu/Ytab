@@ -1,5 +1,7 @@
 # Y-Tab 产品功能规划
 
+![Y-Tab logo](../public/ytab_logo.png)
+
 > 首版范围、统计口径和验收以 [v0.2 浏览器插件首版功能规划](./extension-mvp.md) 为准。可通过[交互演示](./extension-demo.html)体验示例流程。下文保留早期方案供讨论。
 
 > 版本：v0.1（规划草案）  

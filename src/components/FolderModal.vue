@@ -152,7 +152,7 @@ import {
   MinusOutlined,
   PlusOutlined,
   SearchOutlined,
-} from '@ant-design/icons-vue';
+} from '@/utils/kubaiIcons';
 import BookmarkActionMenu from '@/components/BookmarkActionMenu.vue';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import useDataStore from '@/stores/modules/data';

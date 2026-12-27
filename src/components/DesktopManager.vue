@@ -102,7 +102,7 @@
 
 <script setup>
 import { computed, nextTick, ref } from 'vue';
-import { AppstoreOutlined, DownOutlined, EditOutlined, HolderOutlined, PlusOutlined, SearchOutlined, UpOutlined } from '@ant-design/icons-vue';
+import { AppstoreOutlined, DownOutlined, EditOutlined, HolderOutlined, PlusOutlined, SearchOutlined, UpOutlined } from '@/utils/kubaiIcons';
 import { VueDraggable } from 'vue-draggable-plus';
 import useDesktopStore, { isPageEmpty } from '@/stores/modules/desktop';
 

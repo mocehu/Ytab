@@ -17,7 +17,7 @@
 </template>
 
 <script setup>
-import { PlusOutlined } from '@ant-design/icons-vue';
+import { PlusOutlined } from '@/utils/kubaiIcons';
 import useDesktopStore from '@/stores/modules/desktop';
 import useThemeStore from '@/stores/modules/theme';
 

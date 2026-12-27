@@ -37,7 +37,7 @@
             role="tooltip"
           >
             <span class="dock-tooltip-name">{{ tooltipItem.bookmark.name }}</span>
-            <span v-if="!tooltipItem.pinned" class="dock-tooltip-tag">常用</span>
+            <span v-if="!tooltipItem.pinned" class="dock-tooltip-tag">最近打开</span>
           </div>
         </Transition>
 
@@ -71,7 +71,7 @@
                 'is-dimmed': dimmedKey === slot.key,
                 'is-launch-source': launchingKey === slot.key,
               }"
-              :aria-label="slot.pinned ? `${slot.bookmark.name}（已固定到 Dock）` : `${slot.bookmark.name}（最近常用）`"
+              :aria-label="slot.pinned ? `${slot.bookmark.name}（已固定到 Dock）` : `${slot.bookmark.name}（最近打开）`"
               draggable="false"
               @pointerdown="onItemPointerDown($event, slot)"
               @click="onItemClick($event, slot)"
@@ -134,6 +134,11 @@
             <component :is="dock.isPinned(contextMenu.slot.bookmark.id) ? PushpinFilled : PushpinOutlined" class="dock-menu-leading" />
             <span>{{ dock.isPinned(contextMenu.slot.bookmark.id) ? '从 Dock 移除' : '固定到 Dock' }}</span>
           </button>
+          <div v-if="!contextMenu.slot.pinned" class="dock-menu-caption">{{ stats.reason(contextMenu.slot.bookmark.id) }}</div>
+          <button v-if="!contextMenu.slot.pinned" type="button" role="menuitem" class="dock-menu-item" @click="runMenuAction('exclude-host')">
+            <CloseOutlined class="dock-menu-leading" />
+            <span>排除此主机</span>
+          </button>
           <button
             v-if="!contextMenu.slot.pinned"
             type="button"
@@ -142,7 +147,7 @@
             @click="runMenuAction('dismiss-suggestion')"
           >
             <CloseOutlined class="dock-menu-leading" />
-            <span>移除推荐</span>
+            <span>排除此网页</span>
           </button>
           <template v-if="contextMenu.slot.bookmark.group_id != null">
             <div class="dock-menu-divider"></div>
@@ -200,8 +205,9 @@ import {
   PushpinFilled,
   PushpinOutlined,
   SettingOutlined,
-} from '@ant-design/icons-vue';
+} from '@/utils/kubaiIcons';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
+import useUsageStore from '@/stores/modules/usage';
 import useDockStore from '@/stores/modules/dock';
 import useGridStore from '@/stores/modules/grid';
 import useThemeStore from '@/stores/modules/theme';
@@ -216,6 +222,7 @@ const props = defineProps({
 const emit = defineEmits(['open-folder', 'edit', 'open-settings']);
 
 const dock = useDockStore();
+const stats = useUsageStore();
 const theme = useThemeStore();
 const grid = useGridStore();
 
@@ -291,17 +298,21 @@ const displaySlots = computed(() => {
   return slots;
 });
 
+const isVertical = computed(() => dock.position === 'left' || dock.position === 'right');
+const compactRow = computed(() => !isVertical.value && windowWidth.value <= 360);
+const slotGap = computed(() => compactRow.value ? 3 : 6);
+const dividerSize = computed(() => compactRow.value ? 11 : 21);
+
 const effectiveBaseSize = computed(() => {
   const count = displaySlots.value.filter((slot) => slot.kind === 'icon').length;
   if (!count) return dock.iconSize;
-  const available = isVertical.value
-    ? windowHeight.value - 150 - (count - 1) * 6 - 40
-    : windowWidth.value - 64 - (count - 1) * 6 - 36;
-  const fit = Math.floor(available / count);
-  return Math.min(dock.iconSize, Math.max(30, fit));
+  // 固定区和最近区之间还要给分隔线留出位置。窄屏优先收紧间距。
+  const divider = displaySlots.value.length > count ? dividerSize.value : 0;
+  const gaps = (displaySlots.value.length - 1) * slotGap.value;
+  const available = isVertical.value ? windowHeight.value - 190 : windowWidth.value - (compactRow.value ? 40 : 72);
+  const fit = Math.floor((available - gaps - divider) / count);
+  return Math.min(dock.iconSize, Math.max(isVertical.value ? 30 : 24, fit));
 });
-
-const isVertical = computed(() => dock.position === 'left' || dock.position === 'right');
 
 const dockPositionMenuOptions = [
   { value: 'bottom', label: '底部显示' },
@@ -311,6 +322,8 @@ const dockPositionMenuOptions = [
 
 const pillStyle = computed(() => ({
   '--dock-base-size': `${effectiveBaseSize.value}px`,
+  '--dock-gap': `${slotGap.value}px`,
+  '--dock-divider-size': `${dividerSize.value}px`,
 }));
 
 // 将桌面卡片的外观 token（圆角、毛玻璃、玻璃通透度、平滑曲率）同步给 Teleport 到 body 的 Dock，
@@ -761,7 +774,7 @@ function onItemClick(event, slot) {
   launchBookmark(slot);
 }
 
-/* ---------- 内部拖拽：固定区排序、拖出移除、推荐区拖入固定 ---------- */
+/* ---------- 内部拖拽：固定区排序、拖出移除、最近网页拖入固定 ---------- */
 
 function onItemPointerDown(event, slot) {
   if (event.button !== 0) return;
@@ -974,8 +987,9 @@ function runMenuAction(action) {
     message.success(pinned ? '已固定到 Dock' : '已从 Dock 移除');
     return;
   }
-  if (action === 'dismiss-suggestion') {
-    if (dock.dismissSuggestion(bookmark.id)) message.success('已移除这条推荐');
+  if (action === 'dismiss-suggestion' || action === 'exclude-host') {
+    const target = action === 'exclude-host' ? { host: new URL(bookmark.url).hostname } : { id: bookmark.id };
+    stats.exclude(target).then(() => message.success('已排除，可在设置中恢复')).catch(error => message.error(error.message));
     return;
   }
   if (action === 'folder' && bookmark.group_id != null) {
@@ -1220,7 +1234,7 @@ defineExpose({
   display: flex;
   flex-direction: row;
   align-items: flex-end;
-  gap: 6px;
+  gap: var(--dock-gap);
 }
 
 .dock-row.is-vertical {
@@ -1240,15 +1254,14 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-basis: 21px;
-  width: 21px;
+  flex-basis: var(--dock-divider-size);
+  width: var(--dock-divider-size);
   pointer-events: none;
 }
 
 .dock-row.is-vertical .dock-divider-slot {
-  flex-basis: 21px;
   width: var(--dock-base-size, 52px);
-  height: 21px;
+  height: var(--dock-divider-size);
 }
 
 .dock-divider-line {

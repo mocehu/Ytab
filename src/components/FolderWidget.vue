@@ -85,6 +85,7 @@
           :title="desktop.editMode ? `${slot.bookmark.name}\n点击编辑书签` : `直接打开 ${slot.bookmark.name}`"
           :aria-label="desktop.editMode ? `编辑 ${slot.bookmark.name}` : `打开 ${slot.bookmark.name}`"
           @click="handleBookmarkClick(slot.bookmark, $event)"
+          @auxclick.middle="handleBookmarkClick(slot.bookmark, $event)"
         >
           <BookmarkGlyph :bookmark="slot.bookmark" :size="30" fill />
           <span v-if="showLabels" class="slot-name">{{ slot.bookmark.name }}</span>
@@ -171,18 +172,19 @@
       </div>
     </div>
 
-    <Transition name="menu-pop">
-      <div
-        v-if="menuOpen"
-        ref="menuRef"
-        class="widget-menu"
-        :class="[`align-${menuAlign}`, { 'is-context': menuPosition }]"
-        :style="menuPosition ? { position: 'fixed', left: `${menuPosition.left}px`, top: `${menuPosition.top}px`, right: 'auto' } : null"
-        role="menu"
-        :aria-label="`${groupName} 的组件设置`"
-        @click.stop
-        @keydown="onMenuKeydown"
-      >
+    <Teleport to="body" :disabled="!menuPosition">
+      <Transition name="menu-pop">
+        <div
+          v-if="menuOpen"
+          ref="menuRef"
+          class="widget-menu"
+          :class="[`align-${menuAlign}`, { 'is-context': menuPosition }]"
+          :style="menuPosition ? { position: 'fixed', left: `${menuPosition.left}px`, top: `${menuPosition.top}px`, right: 'auto' } : null"
+          role="menu"
+          :aria-label="`${groupName} 的组件设置`"
+          @click.stop
+          @keydown="onMenuKeydown"
+        >
         <div class="widget-menu-caption">
           <span>组件尺寸</span>
           <span>{{ widget.autoSize ? '自动适配中' : '手动设置' }}</span>
@@ -251,8 +253,9 @@
           <CloseOutlined class="menu-leading" />
           <span>从桌面隐藏</span>
         </button>
-      </div>
-    </Transition>
+        </div>
+      </Transition>
+    </Teleport>
     <span v-if="resizing && resizePreview" class="resize-snap-label" aria-hidden="true">
       松手吸附 · {{ sizeLabel(resizePreview) }}
     </span>
@@ -273,7 +276,7 @@ import {
   HolderOutlined,
   PlusOutlined,
   ThunderboltOutlined,
-} from '@ant-design/icons-vue';
+} from '@/utils/kubaiIcons';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import useDataStore from '@/stores/modules/data';
 import useDesktopStore from '@/stores/modules/desktop';
@@ -450,25 +453,61 @@ function closeMenu() {
   menuPosition.value = null;
 }
 
+function overlapArea(first, second) {
+  if (!first || !second) return 0;
+  const width = Math.max(0, Math.min(first.right, second.right) - Math.max(first.left, second.left));
+  const height = Math.max(0, Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top));
+  return width * height;
+}
+
+function contextMenuPosition(anchorX, anchorY, width, height) {
+  const margin = 16;
+  const gap = 10;
+  const maxLeft = Math.max(margin, window.innerWidth - width - margin);
+  const maxTop = Math.max(margin, window.innerHeight - height - margin);
+  const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+  const candidates = [
+    { left: anchorX + gap, top: anchorY + gap },
+    { left: anchorX + gap, top: anchorY - height - gap },
+    { left: anchorX - width - gap, top: anchorY + gap },
+    { left: anchorX - width - gap, top: anchorY - height - gap },
+  ].map((candidate) => ({
+    left: clamp(candidate.left, margin, maxLeft),
+    top: clamp(candidate.top, margin, maxTop),
+  }));
+  const dock = document.querySelector('.dock-root .dock-pill')?.getBoundingClientRect();
+  if (!dock) return candidates[0];
+  const dockSafe = {
+    left: dock.left - 10,
+    top: dock.top - 10,
+    right: dock.right + 10,
+    bottom: dock.bottom + 10,
+  };
+  const withOverlap = candidates.map((candidate) => ({
+    ...candidate,
+    overlap: overlapArea({ left: candidate.left, top: candidate.top, right: candidate.left + width, bottom: candidate.top + height }, dockSafe),
+  }));
+  return withOverlap.find((candidate) => candidate.overlap === 0) || withOverlap.sort((a, b) => a.overlap - b.overlap)[0];
+}
+
 function openContextMenu(event) {
   if (renaming.value) return;
   closeMenu();
   menuPosition.value = { left: event.clientX, top: event.clientY };
   menuOpen.value = true;
   nextTick(() => {
-    const rect = menuRef.value?.getBoundingClientRect();
-    if (!rect) return;
-    const margin = 8;
-    menuPosition.value = {
-      left: Math.max(margin, Math.min(event.clientX, window.innerWidth - rect.width - margin)),
-      top: Math.max(margin, Math.min(event.clientY, window.innerHeight - rect.height - margin)),
-    };
+    const menu = menuRef.value;
+    if (!menu) return;
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const position = contextMenuPosition(event.clientX, event.clientY, width, height);
+    menuPosition.value = { left: position.left, top: position.top };
     menuRef.value?.querySelector('button')?.focus({ preventScroll: true });
   });
 }
 
 function onDocumentPointerDown(event) {
-  if (menuOpen.value && !rootRef.value?.contains(event.target)) closeMenu();
+  if (menuOpen.value && !rootRef.value?.contains(event.target) && !menuRef.value?.contains(event.target)) closeMenu();
 }
 
 function onDocumentKeydown(event) {
@@ -1641,8 +1680,8 @@ function handleDissolve() {
   position: absolute;
   top: calc(100% + 24px);
   z-index: 6;
-  width: 236px;
-  max-height: min(470px, calc(100vh - 70px));
+  width: 224px;
+  max-height: min(430px, calc(100dvh - 70px));
   padding: 6px;
   overflow-y: auto;
   border: 1px solid var(--border);
@@ -1653,6 +1692,14 @@ function handleDissolve() {
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   corner-shape: var(--ui-corner-shape);
+  transform-origin: top left;
+}
+
+/* 右键菜单脱离卡片的堆叠上下文，避免被底部或侧边 Dock 覆盖。 */
+.widget-menu.is-context {
+  z-index: 320;
+  width: min(224px, calc(100vw - 32px));
+  max-height: min(380px, calc(100dvh - 32px));
   transform-origin: top left;
 }
 
@@ -1779,7 +1826,7 @@ function handleDissolve() {
 
 .widget-menu-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   margin: 2px 0 3px;
 }
@@ -1902,6 +1949,38 @@ function handleDissolve() {
 
 .widget-menu-item.is-danger:hover .menu-leading {
   color: var(--danger);
+}
+
+.widget-menu.is-context .widget-menu-item {
+  min-height: 31px;
+}
+
+.widget-menu.is-context .widget-menu-item.auto-item {
+  min-height: 38px;
+}
+
+.widget-menu.is-context .widget-size-option {
+  min-height: 32px;
+  padding: 4px 3px;
+  gap: 3px;
+  justify-content: center;
+  text-align: center;
+}
+
+.widget-menu.is-context .size-text {
+  align-items: center;
+}
+
+.widget-menu.is-context .size-text strong {
+  font-size: 11px;
+}
+
+.widget-menu.is-context .size-text small {
+  display: none;
+}
+
+.widget-menu.is-context .size-shape {
+  transform: scale(.82);
 }
 
 /* ---------- 统一浮层控制：同一尺寸、材质与按压反馈 ---------- */

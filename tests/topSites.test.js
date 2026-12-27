@@ -17,10 +17,12 @@ await vite.close();
 
 const sites = Array.from({ length: 10 }, (_, i) => ({ title: '网站' + i, url: 'https://site' + i + '.example.org/' }));
 
-test('只声明可选推荐和图标权限，不读取历史', async () => {
+test('常规版仅快捷收藏使用 activeTab，收藏夹和推荐按需授权，App Store 使用固定来源，不声明历史', async () => {
   const manifest = JSON.parse(await readFile(new URL('../public/manifest.json', import.meta.url), 'utf8'));
-  assert.deepEqual(manifest.permissions, ['bookmarks']);
-  assert.deepEqual(manifest.optional_permissions, ['topSites', 'favicon']);
+  assert.deepEqual(manifest.permissions, ['activeTab']);
+  assert.deepEqual(manifest.optional_permissions, ['bookmarks', 'topSites', 'favicon']);
+  assert.deepEqual(manifest.host_permissions, ['https://itunes.apple.com/*']);
+  assert.deepEqual(manifest.optional_host_permissions, ['https://mocehu.github.io/Ytab/*']);
 });
 
 test('过滤非网页地址、凭证和重复项，无标题时使用主机名', () => {

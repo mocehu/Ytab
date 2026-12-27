@@ -223,18 +223,12 @@ html.dark {
 }
 
 .boot-mark {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 64px;
   height: 64px;
   margin-bottom: 16px;
   border-radius: var(--radius-control);
-  color: #fff;
-  font-family: var(--font-system);
-  font-size: 36px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  background: var(--accent);
+  object-fit: cover;
   box-shadow: 0 8px 20px rgba(var(--accent-rgb), 0.22);
 }
 

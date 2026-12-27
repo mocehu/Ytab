@@ -63,24 +63,21 @@ const topics = CATEGORY_RULES.map(([desktop, folder, hosts, keywords]) => {
 
 /** Chrome 扩展页可用，普通网页或 PWA 页面不可用。 */
 export function isChromeBookmarksAvailable() {
-  return typeof globalThis !== 'undefined'
-    && Boolean(globalThis.chrome?.bookmarks?.getTree);
+  return Boolean(globalThis.chrome?.bookmarks?.getTree || (globalThis.chrome?.runtime?.id && globalThis.chrome?.permissions?.request));
 }
 
 function flattenBookmarkTree(nodes, parentPath = '', output = []) {
   for (const node of nodes || []) {
     const title = String(node?.title || '').trim();
     const path = title ? (parentPath ? `${parentPath} / ${title}` : title) : parentPath;
-    if (node?.url) {
+    if (typeof node?.url === 'string') {
       const url = normalizeUrl(node.url);
-      if (url) {
-        output.push({
-          browserId: String(node.id || ''),
-          url,
-          name: title || suggestBookmarkName(url),
-          sourcePath: parentPath,
-        });
-      }
+      output.push({
+        browserId: String(node.id ?? ''),
+        url: node.url,
+        name: title || suggestBookmarkName(url) || '无标题',
+        sourcePath: parentPath,
+      });
     }
     if (Array.isArray(node?.children)) flattenBookmarkTree(node.children, path, output);
   }
@@ -88,7 +85,11 @@ function flattenBookmarkTree(nodes, parentPath = '', output = []) {
 }
 
 /** 读取 Chrome 的全部收藏夹节点，并把嵌套文件夹展开为带来源路径的书签列表。 */
-export function readChromeBookmarks() {
+export async function readChromeBookmarks({ includeInvalid = false } = {}) {
+  if (!globalThis.chrome?.bookmarks?.getTree && isChromeBookmarksAvailable()) {
+    const granted = await globalThis.chrome.permissions.request({ permissions: ['bookmarks'] });
+    if (!granted) throw new Error('未授权读取收藏夹。可重试或选择导出的 HTML 文件');
+  }
   if (!isChromeBookmarksAvailable()) {
     return Promise.reject(new Error('当前页面没有 Chrome 收藏夹权限，请先加载 Y-Tab 扩展。'));
   }
@@ -99,7 +100,8 @@ export function readChromeBookmarks() {
         reject(new Error(runtimeError.message || '读取 Chrome 收藏夹失败'));
         return;
       }
-      resolve(flattenBookmarkTree(tree));
+      const entries = flattenBookmarkTree(tree);
+      resolve(includeInvalid ? entries : entries.filter(entry => normalizeUrl(entry.url)));
     });
   });
 }

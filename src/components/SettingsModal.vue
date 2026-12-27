@@ -43,13 +43,22 @@
       </nav>
 
       <div class="settings-content">
-        <!-- 外观与网格 -->
+        <!-- 外观 -->
         <section v-show="activeTab === 'appearance'" class="settings-panel">
           <div class="panel-heading">
-            <h3>外观与网格</h3>
+            <h3>外观</h3>
             <button type="button" class="panel-reset-button" @click="handleResetAppearance">
               <ReloadOutlined /> 恢复默认外观
             </button>
+          </div>
+
+          <div class="switch-row">
+            <div class="switch-copy">
+              <strong>极简模式</strong>
+              <small>只显示时钟和搜索。点右上角退出，原来的桌面和 Dock 保持不变。</small>
+            </div>
+            <a-switch aria-label="极简模式" :checked="data.getSetting('minimal_mode', false) === true"
+              @change="value => data.setSetting('minimal_mode', value, '极简模式')" />
           </div>
 
           <div class="pref-block">
@@ -119,7 +128,8 @@
                 <span>桌面标题</span>
                 <span class="modal-field-hint">留空隐藏桌面标题</span>
               </label>
-              <a-input id="settings-title" v-model:value="titleProxy" :maxlength="40" allow-clear placeholder="不显示标题" />
+              <a-input id="settings-title" v-model:value="titleProxy" :maxlength="40" allow-clear
+                placeholder="不显示标题" @blur="theme.flush()" />
             </div>
             <div class="appearance-field">
               <label class="modal-field-label" for="settings-footer">
@@ -160,7 +170,7 @@
             >
               <PictureOutlined v-if="!theme.backgroundImage" />
               <span v-if="theme.wallpaperMode === 'random'" class="wallpaper-preview-tag">
-                {{ theme.wallpaperLoading ? '正在获取…' : `远程摄影 · ${theme.wallpaper?.source || 'Bing / Picsum / Unsplash'}` }}
+                {{ theme.wallpaperLoading ? '正在获取…' : theme.backgroundImage ? theme.wallpaper?.source : '暂无图片' }}
               </span>
             </div>
             <div class="wallpaper-copy">
@@ -185,7 +195,7 @@
 
               <div v-if="theme.wallpaperMode === 'solid'" class="wallpaper-mode-actions">
                 <span class="wallpaper-solid-note">不加载图片，背景跟随浅色与深色模式。</span>
-                <a-button size="small" @click="handleSurpriseWallpaper"><SyncOutlined /> 试试随机壁纸</a-button>
+                <a-button size="small" :loading="theme.wallpaperLoading" @click="handleSurpriseWallpaper"><SyncOutlined /> 试试随机壁纸</a-button>
               </div>
 
               <div v-else-if="theme.wallpaperMode === 'local'" class="wallpaper-mode-actions">
@@ -202,28 +212,49 @@
                 <span>JPG / PNG / WebP / GIF / AVIF · 图片较大时自动压缩</span>
               </div>
 
-              <div v-else class="wallpaper-mode-actions">
-                <a-button size="small" type="primary" class="wallpaper-shuffle" :loading="theme.wallpaperLoading" @click="handleSurpriseWallpaper">
-                  <SyncOutlined v-if="!theme.wallpaperLoading" /> 换一张
-                </a-button>
-                <span class="wallpaper-current">{{ theme.wallpaper?.credit || '正在连接远程摄影图库…' }}</span>
-                <a-switch
-                  size="small"
-                  aria-label="每天自动更换随机壁纸"
-                  :checked="theme.autoRandomWallpaper"
-                  @change="theme.setAutoRandomWallpaper"
-                />
-                <span class="wallpaper-auto-label">每天自动换</span>
-              </div>
-
-              <div v-if="theme.wallpaperMode === 'random'" class="wallpaper-credit">
-                <a v-if="theme.wallpaper?.creditUrl" :href="theme.wallpaper.creditUrl" target="_blank" rel="noopener noreferrer">
-                  {{ theme.wallpaper.name }} · 查看摄影出处
-                </a>
-                <span v-else>{{ theme.wallpaper?.name || '正在加载远程壁纸' }}</span>
-                <span v-if="theme.wallpaperError" class="wallpaper-error">{{ theme.wallpaperError }}，可点击“换一张”重试。</span>
-              </div>
+              <template v-else>
+                <div class="wallpaper-mode-actions">
+                  <label class="wallpaper-source">
+                    壁纸来源
+                    <select :value="theme.wallpaperSource" @change="theme.setWallpaperSource($event.target.value)">
+                      <option v-for="item in wallpaperSources" :key="item.id" :value="item.id">{{ item.label }}</option>
+                    </select>
+                  </label>
+                  <a-button size="small" type="primary" class="wallpaper-shuffle" :loading="theme.wallpaperLoading" @click="handleSurpriseWallpaper">
+                    <SyncOutlined v-if="!theme.wallpaperLoading" /> {{ theme.wallpaperError ? '重试' : '换一张' }}
+                  </a-button>
+                  <label class="wallpaper-auto-label">
+                    <a-switch
+                      size="small"
+                      aria-label="每天自动更换随机壁纸"
+                      :checked="theme.autoRandomWallpaper"
+                      @change="theme.setAutoRandomWallpaper"
+                    />
+                    每天自动换
+                  </label>
+                </div>
+                <div class="wallpaper-credit" role="status">
+                  <span v-if="theme.wallpaperError" class="wallpaper-error">
+                    {{ theme.wallpaperError }}{{ theme.backgroundImage ? '，已保留原图' : '' }}。
+                  </span>
+                  <template v-if="theme.backgroundImage && theme.wallpaper">
+                    <span class="wallpaper-current">{{ theme.wallpaper.credit }}</span>
+                    <a v-if="theme.wallpaper.creditUrl" :href="theme.wallpaper.creditUrl" target="_blank" rel="noopener noreferrer">
+                      查看出处
+                    </a>
+                  </template>
+                  <span v-else-if="theme.wallpaperLoading">正在加载壁纸…</span>
+                </div>
+              </template>
             </div>
+          </div>
+
+        </section>
+
+        <!-- 布局与交互 -->
+        <section v-show="activeTab === 'layout'" class="settings-panel layout-panel">
+          <div class="panel-heading">
+            <h3>布局与交互</h3>
           </div>
 
           <div class="pref-block macos-block">
@@ -331,6 +362,23 @@
             </div>
           </div>
 
+          <div class="pref-block icon-source-settings">
+            <div class="pref-label">
+              <strong>新书签默认图标来源</strong>
+              <span>添加或编辑书签时可以单独修改。Apple App Store 需要在编辑器中搜索并选择应用。</span>
+            </div>
+            <label class="wallpaper-source icon-default-source">
+              <span class="sr-only">新书签默认图标来源</span>
+              <select
+                :value="defaultIconSource"
+                aria-label="新书签默认图标来源"
+                @change="setDefaultIconSource($event.target.value)"
+              >
+                <option v-for="option in iconSourceOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
+          </div>
+
           <div class="pref-block text-effect-block">
             <div class="pref-label">
               <strong>桌面文字效果</strong>
@@ -407,6 +455,7 @@
               <span>右键书签可固定到 Dock。右键 Dock 可切换位置或关闭。</span>
             </div>
 
+            <UsageSettings />
             <template v-if="dock.enabled">
               <div class="pref-label dock-position-label">
                 <strong>显示位置</strong>
@@ -429,28 +478,16 @@
               </div>
 
               <div class="dock-settings-options">
-                <label class="switch-row">
-                  <span class="switch-copy">
-                    <strong>显示常用图标推荐</strong>
-                    <small>按近期打开频率推荐未固定的书签。</small>
-                  </span>
-                  <a-switch
-                    aria-label="显示常用图标推荐"
-                    :checked="dock.suggestEnabled"
-                    @change="dock.setSuggestEnabled"
-                  />
-                </label>
-
                 <div v-if="dock.suggestEnabled" class="dock-suggest-count-row">
                   <div class="pref-label">
-                    <strong>推荐数量</strong>
-                    <span>设为 0 可暂时隐藏推荐。</span>
+                    <strong>最近网页数量</strong>
+                    <span>设为 0 可暂时隐藏最近打开的网页。</span>
                   </div>
                   <div class="token-control">
                     <span>{{ DOCK_SUGGEST_COUNT_MIN }}</span>
                     <a-slider
                       id="dock-suggest-count"
-                      aria-label-for-handle="Dock 常用推荐数量"
+                      aria-label-for-handle="Dock 最近网页数量"
                       :value="dock.suggestCount"
                       :min="DOCK_SUGGEST_COUNT_MIN"
                       :max="DOCK_SUGGEST_COUNT_MAX"
@@ -498,18 +535,9 @@
               <div class="dock-manage-bar">
                 <span class="dock-manage-summary">
                   已固定 {{ dock.pinnedItems.length }} 个图标
-                  <template v-if="dock.suggestedItems.length"> · 当前推荐 {{ dock.suggestedItems.length }} 个</template>
-                  <small>右键推荐图标可单独移除</small>
+                  <template v-if="dock.suggestedItems.length"> · 最近打开 {{ dock.suggestedItems.length }} 个</template>
+                  <small v-if="dock.suggestedItems.length">右键最近打开的网页可单独排除</small>
                 </span>
-                <div class="dock-manage-actions">
-                  <a-button
-                    size="small"
-                    :disabled="!Object.keys(dock.usage).length"
-                    @click="onClearDockUsage"
-                  >
-                    清空推荐记录
-                  </a-button>
-                </div>
               </div>
             </template>
           </div>
@@ -581,42 +609,14 @@
             <div class="data-stat"><span>存储位置</span><strong class="data-stat-text">此浏览器</strong></div>
           </div>
 
-          <div class="browser-import-card" :class="{ 'is-unavailable': !browserBookmarksAvailable }">
-            <span class="browser-import-icon"><ChromeOutlined /></span>
-            <div class="browser-import-copy">
-              <div class="browser-import-title">
-                <strong>从 Chrome 导入收藏夹</strong>
-                <span class="browser-import-badge">本地 AI 自动分类</span>
-              </div>
-              <p v-if="browserBookmarksAvailable">先按站点和关键词归类，再由本地 AI 根据标题和原目录补充建议。分类无需联网，确认后才导入。</p>
-              <p v-else>请在 Y-Tab 的 Chrome 扩展中导入收藏夹。</p>
+          <SourceImport v-if="open" :key="importSession" :auto-read="autoPrepareImport && initialTab === 'data'" />
+          <div class="auto-backup-card">
+            <div>
+              <strong>为新书签自动归类</strong>
+              <p>为手动添加的散放书签应用本地分类建议，可在书签库纠正。已选文件夹和导入选项不受影响。</p>
             </div>
-            <button type="button" class="panel-action-button browser-import-button" :disabled="!browserBookmarksAvailable || browserImporting" @click="prepareBrowserImport">
-              <ChromeOutlined /> {{ browserImporting ? '正在读取…' : '读取收藏夹' }}
-            </button>
-          </div>
-
-          <div v-if="browserImportPreview" class="browser-import-preview">
-            <div class="browser-import-preview-heading">
-              <div>
-                <strong>新增 {{ browserImportPreview.count }} 条 · {{ browserImportPreview.desktops.length }} 个桌面</strong>
-                <span>
-                  <template v-if="browserImportPreview.aiCount">其中 {{ browserImportPreview.aiCount }} 条由本地 AI 建议 · </template>
-                  跳过 {{ browserImportPreview.skipped }} 个重复网址 · 展开文件夹核对书签
-                </span>
-              </div>
-              <button type="button" class="browser-import-close" aria-label="取消导入预览" @click="browserImportPreview = null">×</button>
-            </div>
-            <BookmarkPlanPreview :plan="browserImportPreview" />
-            <div class="browser-import-preview-actions">
-              <span>无法判断的书签归入「待整理」</span>
-              <div>
-                <button type="button" class="quiet-button" :disabled="browserImporting" @click="browserImportPreview = null">取消</button>
-                <button type="button" class="panel-action-button primary" :disabled="browserImporting" @click="confirmBrowserImport">
-                  <ImportOutlined /> {{ browserImporting ? '正在导入…' : '确认导入并分类' }}
-                </button>
-              </div>
-            </div>
+            <a-switch aria-label="为新书签自动归类" :checked="data.getSetting(AUTO_CLASSIFY, false) === true"
+              @change="value => data.setSetting(AUTO_CLASSIFY, value)" />
           </div>
 
           <div class="backup-grid">
@@ -634,7 +634,7 @@
               <span class="backup-card-icon import"><ImportOutlined /></span>
               <div class="backup-card-copy">
                 <strong>从备份恢复</strong>
-                <p>读取此前导出的 Y-Tab 本地备份。请在下一步确认后再覆盖当前数据。</p>
+                <p>预览后可合并书签或完整恢复。备份包含私人网址，请妥善保管。</p>
               </div>
               <button type="button" class="panel-action-button" :disabled="importing" @click="chooseImportFile">
                 <ImportOutlined /> 选择备份文件
@@ -643,14 +643,39 @@
           </div>
           <input ref="importInputRef" class="visually-hidden-input" type="file" accept=".json,application/json" tabindex="-1" @change="onImportFileChange" />
 
+          <div v-if="lastImportUndoAvailable" class="confirm-banner import-undo-banner">
+            <div>
+              <strong>最近一次导入 · {{ lastImportUndoAvailable.source }}</strong>
+              <p>{{ formatBackupDate(lastImportUndoAvailable.createdAt) }} · 新增 {{ lastImportUndoAvailable.created.length }} 条，更新来源 {{ lastImportUndoAvailable.patches.length }} 条。撤销前可核对范围。</p>
+            </div>
+            <button type="button" class="panel-action-button" :disabled="undoingImport" @click="handleUndoImport">
+              {{ undoingImport ? '正在撤销…' : '撤销这次导入' }}
+            </button>
+          </div>
+
+          <div class="auto-backup-card">
+            <div>
+              <strong>自动备份与历史恢复</strong>
+              <p>修改书签后或覆盖恢复前保留最近 5 份本地快照，清空数据时一并删除。</p>
+            </div>
+            <a-switch aria-label="开启自动备份" :checked="autoBackupEnabled" @change="toggleAutoBackup" />
+          </div>
+          <div v-if="data.backupHistory.length" class="backup-history" aria-label="自动备份历史">
+            <div v-for="item in data.backupHistory" :key="item.id" class="backup-history-row">
+              <span><strong>{{ formatBackupDate(item.createdAt) }}</strong><small>{{ item.reason }} · {{ item.payload.data.urls.length }} 个书签</small></span>
+              <button type="button" class="panel-reset-button" :disabled="restoringBackup" @click="handleRestoreBackup(item)">恢复</button>
+            </div>
+          </div>
+
           <div v-if="pendingImport" class="confirm-banner import-confirm">
             <div>
               <strong>确认导入「{{ pendingImport.fileName }}」</strong>
-              <p>文件包含 {{ pendingImport.groups }} 个文件夹和 {{ pendingImport.urls }} 个书签。导入将覆盖当前全部本地数据与设置，此操作无法撤销。</p>
+              <p>文件包含 {{ pendingImport.groups }} 个文件夹和 {{ pendingImport.urls }} 个书签。合并会跳过重复网址，保留当前布局与设置。覆盖会替换全部书签和设置，打开记录不会迁移。</p>
             </div>
-            <div class="confirm-actions">
+            <div class="confirm-actions" style="flex-wrap: wrap">
               <a-button size="small" :disabled="importing" @click="pendingImport = null">取消</a-button>
-              <a-button size="small" type="primary" :loading="importing" @click="confirmImport">覆盖并导入</a-button>
+              <a-button v-if="hasData" size="small" type="primary" :loading="importing" @click="confirmImport(true)">合并书签</a-button>
+              <a-button size="small" :type="hasData ? 'default' : 'primary'" :danger="hasData" :loading="importing" @click="confirmImport(false)">覆盖并导入</a-button>
             </div>
           </div>
 
@@ -678,12 +703,27 @@
         <!-- 关于 -->
         <section v-show="activeTab === 'about'" class="settings-panel about-panel">
           <div class="about-hero">
-            <div class="about-mark">Y</div>
+            <img class="about-mark" :src="brandLogo" alt="Y-Tab logo" />
             <div>
-              <h3>{{ theme.title || 'Y-Tab' }} <small>v2.1.0</small></h3>
+              <h3>Y-Tab <small>v{{ APP_VERSION }}</small></h3>
               <p>书签桌面与新标签页</p>
             </div>
           </div>
+
+          <div class="about-links">
+            <a class="about-link" :href="OFFICIAL_WEBSITE_URL" target="_blank" rel="noopener noreferrer">
+              <GlobalOutlined /> 官网
+            </a>
+            <button type="button" class="panel-action-button" :disabled="updateChecking" @click="handleCheckUpdate">
+              <SyncOutlined /> {{ updateChecking ? '检查中…' : '检查更新' }}
+            </button>
+          </div>
+          <p class="about-update-status" role="status" aria-live="polite">
+            {{ updateMessage }}
+            <a v-if="updateState.status === 'available'" :href="OFFICIAL_DOWNLOAD_URL" target="_blank" rel="noopener noreferrer">
+              前往官网下载
+            </a>
+          </p>
 
           <div class="about-feature-grid">
             <div class="about-feature">
@@ -704,18 +744,18 @@
 </template>
 
 <script setup>
-import { computed, ref, toRaw, watch } from 'vue';
-import { message } from 'ant-design-vue';
+import { computed, nextTick, ref, toRaw, watch } from 'vue';
+import { message, Modal } from 'ant-design-vue';
 import {
   AppstoreOutlined,
   BgColorsOutlined,
-  ChromeOutlined,
   CheckOutlined,
   DatabaseOutlined,
   DeleteOutlined,
   DragOutlined,
   ExportOutlined,
   FileProtectOutlined,
+  GlobalOutlined,
   ImportOutlined,
   InfoCircleOutlined,
   PictureOutlined,
@@ -723,9 +763,11 @@ import {
   SettingOutlined,
   SyncOutlined,
   UploadOutlined,
-} from '@ant-design/icons-vue';
+} from '@/utils/kubaiIcons';
 import ThemeIcon from '@/components/ThemeIcon.vue';
-import BookmarkPlanPreview from '@/components/BookmarkPlanPreview.vue';
+import SourceImport from '@/components/SourceImport.vue';
+import UsageSettings from '@/components/UsageSettings.vue';
+import { LAST_IMPORT, AUTO_CLASSIFY } from '@/utils/library';
 import useDataStore from '@/stores/modules/data';
 import useThemeStore, { UI_RADIUS_MAX, UI_RADIUS_MIN } from '@/stores/modules/theme';
 import useGridStore from '@/stores/modules/grid';
@@ -745,13 +787,20 @@ import {
   getLayout,
 } from '@/utils/gridHelper';
 import { optimizeWallpaperImage } from '@/utils/wallpaperImage';
+import { wallpaperSources } from '@/utils/wallpapers';
+import { clearSiteIconCache } from '@/utils/favicon';
+import { ICON_DEFAULT_SOURCE_KEY, ICON_SOURCE_OPTIONS, normalizeIconSource } from '@/utils/link';
 import {
-  isChromeBookmarksAvailable,
-  readChromeBookmarks,
-} from '@/utils/browserBookmarks';
+  APP_VERSION,
+  OFFICIAL_DOWNLOAD_URL,
+  OFFICIAL_WEBSITE_URL,
+  checkForUpdate,
+} from '@/utils/updateCheck';
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  initialTab: { type: String, default: 'appearance' },
+  autoPrepareImport: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:open']);
 
@@ -760,11 +809,49 @@ const theme = useThemeStore();
 const grid = useGridStore();
 const desktop = useDesktopStore();
 const topSites = useTopSites();
+const iconSourceOptions = ICON_SOURCE_OPTIONS;
+const defaultIconSource = computed(() => normalizeIconSource(data.getSetting(ICON_DEFAULT_SOURCE_KEY, 'auto')));
+async function setDefaultIconSource(value) {
+  try {
+    await data.setSetting(ICON_DEFAULT_SOURCE_KEY, normalizeIconSource(value), '新书签默认图标来源');
+  } catch {
+    message.error('无法保存默认图标来源');
+  }
+}
 function clearSiteChoices() {
   try { topSites.clearChoices(); }
   catch { message.error('无法清除常用网站偏好'); }
 }
 const dock = useDockStore();
+const brandLogo = import.meta.env.BASE_URL + 'ytab_logo.png';
+const updateState = ref({ status: 'idle', latestVersion: '' });
+const updateChecking = computed(() => updateState.value.status === 'checking');
+const updateMessage = computed(() => {
+  const state = updateState.value;
+  if (state.status === 'checking') return '正在从官网读取版本信息…';
+  if (state.status === 'available') return `发现新版本 v${state.latestVersion}，当前为 v${APP_VERSION}。`;
+  if (state.status === 'current') return `当前已是最新版本 v${APP_VERSION}。`;
+  if (state.status === 'permission') return '需要允许访问官网版本信息，才能检查更新。';
+  if (state.status === 'error') return '暂时无法连接官网，请稍后重试或直接打开官网。';
+  return '版本检查只在你点击后进行，不会后台联网。';
+});
+
+async function handleCheckUpdate() {
+  updateState.value = { status: 'checking', latestVersion: '' };
+  try {
+    const result = await checkForUpdate();
+    updateState.value = {
+      status: result.updateAvailable ? 'available' : 'current',
+      latestVersion: result.latestVersion,
+    };
+  } catch (error) {
+    updateState.value = {
+      status: error?.code === 'permission-denied' ? 'permission' : 'error',
+      latestVersion: '',
+    };
+    if (error?.code !== 'permission-denied') console.warn('检查 Y-Tab 更新失败：', error);
+  }
+}
 
 const visible = computed({
   get: () => props.open,
@@ -826,7 +913,8 @@ function endModalDrag(event) {
 }
 
 const tabs = [
-  { key: 'appearance', label: '外观与网格', hint: '主题、背景与尺寸', icon: BgColorsOutlined },
+  { key: 'appearance', label: '外观', hint: '主题、背景与文字', icon: BgColorsOutlined },
+  { key: 'layout', label: '布局', hint: '图标、Dock 与网格', icon: AppstoreOutlined },
   { key: 'data', label: '数据与备份', hint: '本地数据与迁移', icon: DatabaseOutlined },
   { key: 'about', label: '关于 Y-Tab', hint: '版本与使用提示', icon: InfoCircleOutlined },
 ];
@@ -894,14 +982,15 @@ function onAccentInput(event) {
 }
 
 function handleResetAppearance() {
+  data.setSetting('minimal_mode', false, '极简模式');
   theme.resetAppearance();
   message.success('已恢复默认外观');
 }
 
 async function handleSurpriseWallpaper() {
   const chosen = await theme.randomizeWallpaper();
-  if (chosen) message.success(`已换上远程摄影壁纸：${chosen.name}`);
-  else message.error(theme.wallpaperError || '获取壁纸失败，请稍后重试');
+  if (chosen) message.success(`已换上「${chosen.name}」`);
+  else if (theme.wallpaperError && theme.wallpaperMode !== 'random') message.error(theme.wallpaperError);
 }
 
 function beforeBackgroundUpload(file) {
@@ -968,54 +1057,76 @@ const clearing = ref(false);
 const pendingImport = ref(null);
 const showClearConfirm = ref(false);
 const importInputRef = ref(null);
-const browserBookmarksAvailable = computed(() => isChromeBookmarksAvailable());
-const browserImporting = ref(false);
-const browserImportPreview = ref(null);
+const importSession = ref(0);
+const hasData = computed(() => Boolean(data.stats.groups || data.stats.bookmarks || desktop.pages.length > 1));
+const undoingImport = ref(false);
+const restoringBackup = ref(false);
+const autoBackupEnabled = computed(() => data.isAutoBackupEnabled());
+const lastImportUndoAvailable = computed(() => data.getSetting(LAST_IMPORT, null));
 
-function onClearDockUsage() {
-  dock.clearUsage();
-  message.success('已清空 Dock 推荐记录');
+function formatBackupDate(value) {
+  try { return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
+  catch { return String(value || '本地快照'); }
 }
 
-async function prepareBrowserImport() {
-  if (browserImporting.value) return;
-  if (!browserBookmarksAvailable.value) {
-    message.error('请先加载 Y-Tab Chrome 扩展，再读取浏览器收藏夹');
-    return;
-  }
-  browserImporting.value = true;
-  try {
-    const entries = await readChromeBookmarks();
-    if (!entries.length) {
-      message.info('Chrome 收藏夹中没有可导入的 http 或 https 网址');
-      browserImportPreview.value = null;
-      return;
-    }
-    const plan = desktop.previewImport(entries);
-    browserImportPreview.value = plan.count ? plan : null;
-    if (!plan.count) message.info('这些网址都已存在，没有需要新增的书签');
-  } catch (error) {
-    message.error(error?.message || '读取 Chrome 收藏夹失败');
-  } finally {
-    browserImporting.value = false;
-  }
+function toggleAutoBackup(value) {
+  data.setAutoBackupEnabled(value).catch((error) => message.error(error?.message || '自动备份设置失败'));
 }
 
-async function confirmBrowserImport() {
-  const preview = browserImportPreview.value;
-  if (!preview || browserImporting.value) return;
-  browserImporting.value = true;
+async function handleUndoImport() {
+  if (undoingImport.value) return;
+  undoingImport.value = true;
   try {
-    const counts = await desktop.applyImport(toRaw(preview));
-    dock.reloadFromData();
-    browserImportPreview.value = null;
-    const skipped = counts.skipped ? `，跳过 ${counts.skipped} 个重复网址` : '';
-    message.success(`导入完成：${counts.bookmarks} 个书签，${counts.groups} 个新文件夹${skipped}`);
+    await Promise.all([desktop.flush(), dock.flush()]);
+    const preview = await data.undoLastImport();
+    Modal.confirm({
+      title: '撤销最近一次导入？',
+      content: '将移除 ' + preview.remove.length + ' 条，保留 ' + preview.keep + ' 条已修改、放上桌面或固定的新增书签。撤回本批附加的来源，原有书签不受影响。',
+      okText: '确认撤销',
+      cancelText: '取消',
+      async onOk() {
+        try {
+          await data.undoLastImport(preview);
+          desktop.setEditMode(false);
+          await desktop.init(true);
+          dock.reloadFromData();
+          importSession.value++;
+          message.success('已撤销最近一次收藏夹导入');
+        } catch (error) {
+          message.error(error.message || '撤销失败，请重新核对');
+        }
+      },
+    });
   } catch (error) {
-    message.error(error?.message || '导入 Chrome 收藏夹失败');
-  } finally {
-    browserImporting.value = false;
-  }
+    message.error(error.message || '无法读取导入记录');
+  } finally { undoingImport.value = false; }
+}
+
+async function handleRestoreBackup(item) {
+  if (restoringBackup.value) return;
+  Modal.confirm({
+    title: '恢复这份自动备份？',
+    content: '当前书签、文件夹和桌面布局会被备份中的状态覆盖。恢复前会再保留一份当前快照。',
+    okText: '恢复',
+    cancelText: '取消',
+    onOk: async () => {
+      restoringBackup.value = true;
+      try {
+        await data.restoreBackup(item.id);
+        importSession.value++;
+        desktop.setEditMode(false);
+        await theme.reloadFromData();
+        grid.reloadFromData();
+        await desktop.init(true);
+        dock.reloadFromData();
+        message.success('已恢复自动备份');
+      } catch (error) {
+        message.error(error?.message || '恢复自动备份失败');
+      } finally {
+        restoringBackup.value = false;
+      }
+    },
+  });
 }
 
 function makeStamp() {
@@ -1078,21 +1189,22 @@ async function onImportFileChange(event) {
   }
 }
 
-async function confirmImport() {
+async function confirmImport(merge) {
   if (!pendingImport.value || importing.value) return;
   importing.value = true;
   const fileInfo = pendingImport.value;
   try {
     dock.discardPendingWrites();
     // pendingImport 是深层响应式对象；IndexedDB 只能结构化克隆原始 JSON 数据。
-    const counts = await data.importData(toRaw(fileInfo.raw));
+    await Promise.all([desktop.flush(), dock.flush()]);
+    const counts = await (merge ? data.mergeData(toRaw(fileInfo.raw)) : data.importData(toRaw(fileInfo.raw)));
     desktop.setEditMode(false);
     await theme.reloadFromData();
     grid.reloadFromData();
     await desktop.init(true);
     dock.reloadFromData();
     pendingImport.value = null;
-    browserImportPreview.value = null;
+    importSession.value++;
     showClearConfirm.value = false;
     message.success(`导入完成：${counts.groups} 个文件夹、${counts.bookmarks} 个书签`);
   } catch (error) {
@@ -1108,8 +1220,12 @@ async function handleClearAll() {
   try {
     dock.discardPendingWrites();
     await data.clearAll();
+    await clearSiteIconCache();
     await topSites.reset();
     try {
+      localStorage.removeItem('ytab.web-search.engine');
+      localStorage.removeItem('ytab.web-search.custom-engines');
+      window.dispatchEvent(new Event('ytab-search-reset'));
       localStorage.removeItem('theme');
       localStorage.removeItem('ytab_theme_mode');
       localStorage.removeItem('ytab_grid_tokens');
@@ -1122,7 +1238,7 @@ async function handleClearAll() {
     await desktop.init(true);
     dock.reloadFromData();
     pendingImport.value = null;
-    browserImportPreview.value = null;
+    importSession.value++;
     showClearConfirm.value = false;
     if (topSites.error) message.warning(`已恢复初始桌面。${topSites.error}`);
     else message.success('已清空全部本地数据并恢复初始桌面');
@@ -1150,13 +1266,11 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
-      activeTab.value = 'appearance';
+      activeTab.value = ['appearance', 'layout', 'data', 'about'].includes(props.initialTab) ? props.initialTab : 'appearance';
       pendingImport.value = null;
-      browserImportPreview.value = null;
       showClearConfirm.value = false;
     } else {
       pendingImport.value = null;
-      browserImportPreview.value = null;
       showClearConfirm.value = false;
       if (accentFrame) {
         cancelAnimationFrame(accentFrame);
@@ -1175,8 +1289,6 @@ watch(
   flex: 1;
   min-height: 0;
   height: auto;
-  margin-top: 18px;
-  border-top: 1px solid var(--border);
 }
 
 .settings-nav {
@@ -1185,9 +1297,8 @@ watch(
   flex-direction: column;
   flex: 0 0 204px;
   gap: 4px;
-  padding: 18px 12px;
-  border-right: 1px solid var(--border);
-  background: var(--soft-fill);
+  padding: 14px 12px;
+  background: var(--modal-bg);
 }
 
 .settings-nav-item {
@@ -1208,12 +1319,13 @@ watch(
 
 .settings-nav-item:hover {
   color: var(--text);
-  background: var(--soft-fill);
+  background: color-mix(in srgb, var(--soft-fill) 76%, transparent);
 }
 
 .settings-nav-item.is-active {
   color: #fff;
-  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 88%, transparent);
+  box-shadow: 0 8px 18px rgba(var(--accent-rgb), 0.2);
 }
 
 .settings-nav-icon {
@@ -1223,7 +1335,7 @@ watch(
   width: 32px;
   height: 32px;
   border-radius: var(--radius-chip);
-  background: var(--soft-fill);
+  background: color-mix(in srgb, var(--soft-fill) 72%, transparent);
   font-size: 15px;
   transition: background 0.17s ease;
 }
@@ -1288,6 +1400,7 @@ watch(
   min-width: 0;
   overflow-y: auto;
   padding: 22px 26px 26px;
+  background: var(--modal-bg);
 }
 
 .settings-panel {
@@ -1378,6 +1491,22 @@ watch(
 /* ---------- 外观 ---------- */
 .pref-block {
   margin-bottom: 17px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.icon-default-source {
+  display: block;
+  max-width: 320px;
 }
 
 .pref-label {
@@ -1648,6 +1777,9 @@ watch(
   position: absolute;
   right: 4px;
   bottom: 4px;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 2px 5px;
   border-radius: 999px;
   color: #fff;
@@ -1752,15 +1884,48 @@ watch(
 }
 
 .wallpaper-mode-actions .wallpaper-shuffle {
+  height: 30px;
+  border-radius: 8px;
   box-shadow: 0 5px 12px rgba(var(--accent-rgb), 0.22);
 }
 
-.wallpaper-mode-actions .wallpaper-current {
+.wallpaper-source,
+.wallpaper-auto-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   color: var(--text-soft);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.wallpaper-mode-actions .wallpaper-auto-label {
-  color: var(--muted);
+.wallpaper-source {
+  min-width: 0;
+  flex: 1 1 205px;
+}
+
+.wallpaper-source select {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface-solid);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wallpaper-source select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wallpaper-auto-label {
+  margin-left: auto;
+  padding: 5px 0 5px 4px;
 }
 
 .wallpaper-library {
@@ -2186,6 +2351,26 @@ watch(
   background: rgba(var(--accent-rgb), 0.055);
 }
 
+.import-undo-banner { border-color: rgba(5, 150, 105, .28); background: rgba(5, 150, 105, .06); }
+.auto-backup-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 13px 0 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--soft-fill);
+}
+.auto-backup-card strong { display: block; color: var(--text); font-size: 12px; }
+.auto-backup-card p { margin: 3px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
+.backup-history { display: grid; gap: 5px; }
+.backup-history-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 9px; border-radius: 8px; background: var(--soft-fill); }
+.backup-history-row span { display: grid; min-width: 0; }
+.backup-history-row strong { color: var(--text-soft); font-size: 11px; }
+.backup-history-row small { color: var(--muted); font-size: 10px; }
+
 .confirm-banner.danger-confirm {
   border-color: color-mix(in srgb, var(--danger) 30%, transparent);
   background: color-mix(in srgb, var(--danger) 6%, transparent);
@@ -2251,33 +2436,29 @@ watch(
 /* ---------- 关于 ---------- */
 .about-hero {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  text-align: center;
   gap: 17px;
   margin-bottom: 21px;
-  padding: 17px;
+  padding: 25px 17px 22px;
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   background: var(--soft-fill);
 }
 
 .about-mark {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 65px;
-  height: 65px;
-  border-radius: var(--radius-panel);
-  color: #fff;
-  font-family: 'Bahnschrift', 'Segoe UI Variable', sans-serif;
-  font-size: 37px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  background: var(--accent);
-  box-shadow: 0 13px 26px rgba(var(--accent-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  display: block;
+  flex: 0 0 128px;
+  width: 128px;
+  height: 128px;
+  border-radius: 0;
+  object-fit: cover;
+  filter: drop-shadow(0 13px 19px rgba(var(--accent-rgb), 0.24));
 }
 
 .about-hero h3 {
-  margin: 3px 0 6px;
+  margin: 0 0 6px;
   color: var(--text);
   font-size: 22px;
   font-weight: 700;
@@ -2304,6 +2485,66 @@ watch(
   color: var(--text-soft);
   font-size: 12px;
   line-height: 1.75;
+}
+
+.about-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 9px;
+}
+
+.about-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 150px;
+  min-height: 42px;
+  padding: 0 17px;
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  border-radius: 11px;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.07);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.about-panel .about-links .panel-action-button {
+  flex: 1 1 150px;
+  height: 42px;
+  padding: 0 17px;
+  border-radius: 11px;
+  font-size: 13px;
+}
+
+.about-link:hover {
+  border-color: rgba(var(--accent-rgb), 0.48);
+  background: rgba(var(--accent-rgb), 0.13);
+}
+
+.about-update-status {
+  min-height: 19px;
+  margin: 0 0 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.about-update-status a {
+  margin-left: 4px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.about-update-status a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .about-feature-grid {
@@ -2399,7 +2640,7 @@ watch(
   }
 }
 
-@container settings (max-width: 760px) {
+@container settings (max-width: 700px) {
   .settings-shell {
     flex-direction: column;
     min-height: 0;
@@ -2410,7 +2651,6 @@ watch(
     flex-direction: row;
     padding: 8px 10px;
     border-right: 0;
-    border-bottom: 1px solid var(--border);
     overflow-x: auto;
   }
 
@@ -2565,6 +2805,38 @@ watch(
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* 让标题栏、导航和内容共用同一块底板，避免分区交界露出页面背景。 */
+  border: 0;
+  background: var(--modal-bg) !important;
+  box-shadow: none;
+}
+
+/* 设置弹窗的标题栏保持轻量，把可用高度留给分区内容。 */
+.ytab-modal.settings-modal .ant-modal-header {
+  padding: 14px 22px 10px;
+  background: var(--modal-bg);
+}
+
+.ytab-modal.settings-modal .modal-heading {
+  gap: 9px;
+}
+
+.ytab-modal.settings-modal .modal-heading-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 16px;
+}
+
+.ytab-modal.settings-modal .modal-heading-title {
+  font-size: 18px;
+}
+
+.ytab-modal.settings-modal .ant-modal-close {
+  top: 12px;
+  right: 14px;
+  width: 28px;
+  height: 28px;
 }
 
 @media (max-width: 840px) {
@@ -2577,6 +2849,19 @@ watch(
   }
 }
 
+@media (max-width: 600px) {
+  .ytab-modal.settings-modal .ant-modal-header {
+    padding: 10px 16px;
+  }
+
+  .ytab-modal.settings-modal .ant-modal-close {
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+  }
+}
+
 .ytab-modal.settings-modal .ant-modal-body {
   container: settings / inline-size;
   display: flex;
@@ -2586,8 +2871,12 @@ watch(
   padding: 0;
 }
 
-.ytab-modal.settings-modal .ant-modal-header {
-  padding-bottom: 0;
+@media (prefers-reduced-transparency: reduce) {
+  .ytab-modal.settings-modal .settings-nav {
+    background: var(--modal-bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 .text-effect-grid {
@@ -2622,6 +2911,7 @@ watch(
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .wallpaper-credit a {
@@ -2634,6 +2924,7 @@ watch(
 }
 
 .wallpaper-credit .wallpaper-error {
+  flex-basis: 100%;
   color: var(--warning);
 }
 
@@ -2736,157 +3027,9 @@ watch(
   font-size: 10.5px;
 }
 
-.browser-import-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 15px 16px;
-  margin: 0 0 14px;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--accent) 7%, var(--panel-glass));
-}
-
-.browser-import-card.is-unavailable {
-  border-color: var(--border);
-  background: var(--soft-fill);
-}
-
-.browser-import-icon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  font-size: 21px;
-}
-
-.browser-import-copy {
-  min-width: 0;
-}
-
-.browser-import-title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.browser-import-title strong {
-  color: var(--text);
-  font-size: 14px;
-}
-
-.browser-import-badge {
-  padding: 3px 7px;
-  border-radius: 999px;
-  color: var(--accent-ink, var(--text));
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .04em;
-}
-
-.browser-import-copy p {
-  margin: 5px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.browser-import-button {
-  white-space: nowrap;
-}
-
-.browser-import-preview {
-  margin: -2px 0 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--panel-glass);
-  box-shadow: 0 8px 24px color-mix(in srgb, #000 8%, transparent);
-}
-
-.browser-import-preview-heading,
-.browser-import-preview-actions {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.browser-import-preview-heading strong,
-.browser-import-preview-heading span {
-  display: block;
-}
-
-.browser-import-preview-heading strong {
-  color: var(--text);
-  font-size: 13px;
-}
-
-.browser-import-preview-heading span,
-.browser-import-preview-actions > span {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.browser-import-close {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 8px;
-  color: var(--muted);
-  background: transparent;
-  cursor: pointer;
-  font-size: 20px;
-  line-height: 1;
-}
-
-.browser-import-close:hover {
-  color: var(--text);
-  background: var(--soft-fill);
-}
 
 
-.browser-import-preview-actions {
-  align-items: center;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.browser-import-preview-actions > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-@container settings (max-width: 640px) {
-  .browser-import-card {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .browser-import-button {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-
-  .browser-import-preview-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .browser-import-preview-actions > div {
-    justify-content: flex-end;
-  }
-}
-
-@container settings (max-width: 760px) {
+@container settings (max-width: 700px) {
   .font-style-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }

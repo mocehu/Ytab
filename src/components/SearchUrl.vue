@@ -22,7 +22,7 @@
           :aria-expanded="results.length > 0"
           aria-controls="local-search-results"
           :aria-activedescendant="results.length ? `local-search-option-${activeIndex}` : undefined"
-          placeholder="搜索书签、网址、桌面或文件夹…"
+          placeholder="搜索书签、网址、分类或原目录…"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -128,10 +128,11 @@ import {
   DeleteOutlined,
   EditOutlined,
   SearchOutlined,
-} from '@ant-design/icons-vue';
+} from '@/utils/kubaiIcons';
 import BookmarkGlyph from '@/components/BookmarkGlyph.vue';
 import useDataStore from '@/stores/modules/data';
 import useDesktopStore from '@/stores/modules/desktop';
+import useUsageStore from '@/stores/modules/usage';
 import useDockStore from '@/stores/modules/dock';
 import { openUrl } from '@/utils/link';
 
@@ -143,6 +144,7 @@ const emit = defineEmits(['update:open', 'edit']);
 const data = useDataStore();
 const desktop = useDesktopStore();
 const dock = useDockStore();
+const stats = useUsageStore();
 
 const query = ref('');
 const activeIndex = ref(0);
@@ -156,7 +158,7 @@ const visible = computed({
 
 const results = computed(() => {
   const keyword = query.value.trim();
-  if (keyword) return data.searchBookmarks(keyword, desktop.locationFor);
+  if (keyword) return data.searchBookmarks(keyword, desktop.locationFor, stats.entries);
   return [...data.urls]
     .sort((a, b) => {
       const byTime = String(b.created_at || '').localeCompare(String(a.created_at || ''));
