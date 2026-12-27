@@ -143,7 +143,7 @@ async page => {
     });
     await p.getByRole('button', { name: '覆盖并导入' }).click();
     await p.locator('.import-confirm').waitFor({ state: 'hidden' });
-    await p.locator('.settings-nav-item').filter({ hasText: '外观与网格' }).click();
+    await p.locator('.settings-nav-item').filter({ hasText: '外观' }).click();
     await ready(p, 'Y-Tab');
     check(await source(p).inputValue() === 'builtin' && (await read(p)).wallpaper_current === backup.wallpaper_current,
       '备份恢复后壁纸不一致');
